@@ -1,6 +1,6 @@
 # create-lin
 
-零依赖、纯 Lin 的离线项目脚手架 CLI，一键生成 [`web-kit`](https://github.com/lin-community/web-kit)、[`grove`](https://github.com/lin-community/grove)、[`db`](https://github.com/lin-community/db)、[`orm`](https://github.com/lin-community/orm)、全栈 Vue 3 + TypeScript + Vite 以及 `grove.desktop` + `grove-webview` 桌面应用骨架。
+零依赖、纯 Lin 的离线项目脚手架 CLI，一键生成 [`web-kit`](https://github.com/lin-community/web-kit)、[`grove`](https://github.com/lin-community/grove)、[`db`](https://github.com/lin-community/db)、[`orm`](https://github.com/lin-community/orm)、全栈 Vue 3 + TypeScript + Vite、`grove.desktop` + `grove-webview` 桌面应用、[`tui`](https://github.com/lin-community/tui) 终端应用以及 [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) 服务骨架。
 
 ## 构建与运行
 
@@ -16,11 +16,13 @@ lin run . -- presets
 ## CLI 命令
 
 ```text
-create-lin new <name> [--preset api|crud|fullstack|desktop] [--db memory|mysql|postgres] [--dir <path>] [--force]
+create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]
 create-lin presets
 create-lin doctor
 create-lin --version | --help
 ```
+
+`create-lin doctor` 通过 `std.process.Command` 参数数组安全探测 `lin --version`（零 shell 字符串拼接），输出 `LIN_HOME` 与推荐最低版本提示（`>=0.20.0`，验证版本 `0.20.2`）；当 `PATH` 中缺失 `lin` 时返回结构化诊断信息且绝不 panic。
 
 ### 内置模板预设
 
@@ -30,11 +32,13 @@ create-lin --version | --help
 | `crud` | `api` + `db` + `orm` | 新增 `WithTx` 事务示例与 `sql/001_init.sql` / `sql/items.sql`（按 `--db memory\|mysql\|postgres` 切换） |
 | `fullstack` | `crud` + `StaticSpa` | 极简 Vue 3 + TS + Vite 前端壳，内置 Lin Cyan Editorial 主题变量（`#0EA5E9` / `#06B6D4`） |
 | `desktop` | `grove.desktop` + `grove-webview` | 框架无关的 `window.__lin.invoke(cmd, args)` 桥接层、Vue 3 + TS + Vite 壳与 10 行 React 接入示例 |
+| `tui` | `tui`（`>=0.1.0`） | Elm `Model`/`Msg`/`Update`/`View` 骨架、Lin Cyan Editorial 配色（`#0EA5E9` / `#06B6D4`）、`NO_COLOR` 支持与无头 `MockTerminal` 单测 |
+| `mcp` | `mcp`（`>=0.1.0`）+ `json-schema`（别名 `json_schema`） | `stdio` JSON-RPC 2.0 入口（`mcp.ServeStdio`）、带 Schema 校验守卫的 `echo` 工具与无头握手单测 |
 
 ## 核心 API
 
 ```lin
-pub enum Preset { Api; Crud; Fullstack; Desktop }
+pub enum Preset { Api; Crud; Fullstack; Desktop; Tui; Mcp }
 pub enum DbBackend { Memory; Mysql; Postgres }
 pub struct ScaffoldOptions {
 	pub name: String
@@ -67,10 +71,10 @@ pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError
 
 | Benchmark | Median | Mean | B/op | allocs/op |
 |---|---:|---:|---:|---:|
-| `BenchRenderApiPreset` | `197.1 us` | `194.5 us` | `44.1 KB` | `80` |
-| `BenchRenderCrudPreset` | `271.7 us` | `234.1 us` | `54.5 KB` | `112` |
-| `BenchScaffoldToTempDir` | `2.0 ms` | `3.3 ms` | `46.2 KB` | `110` |
-| `BenchValidateProjectName1k` | `1.2 ms` | `1.3 ms` | `58.2 KB` | `745` |
+| `BenchRenderApiPreset` | `86.2 us` | `87.8 us` | `44.2 KB` | `80` |
+| `BenchRenderCrudPreset` | `139.8 us` | `153.3 us` | `54.5 KB` | `112` |
+| `BenchScaffoldToTempDir` | `1.5 ms` | `1.8 ms` | `46.0 KB` | `109` |
+| `BenchValidateProjectName1k` | `863.0 us` | `951.8 us` | `58.7 KB` | `752` |
 
 *说明*：`BenchValidateProjectName1k` 每 8 次轮转 5 个合法样本与 3 个非法样本；非法输入会分配结构化的 `ScaffoldError` 诊断消息。
 

@@ -43,23 +43,24 @@ fun FindFile(files: List[GeneratedFile], relPath: String) -> ?GeneratedFile {
 
 @Test
 fun ConcurrentRenderMatrixIsRaceFree(t: ^testing.Test) {
-	let presets: List[Preset] = [.Api, .Crud, .Fullstack, .Desktop]
+	let presets: List[Preset] = [.Api, .Crud, .Fullstack, .Desktop, .Tui, .Mcp]
 	let dbs: List[DbBackend] = [.Memory, .Mysql, .Postgres]
 	let handles: List[Task[Bool]] = []
 
 	var w: I64 = 0
 	for w < 4 {
-		let workerPreset = presets[w]
+		let workerId = w
 		let h = spawn {
 			var ok = true
 			var iter: I64 = 0
 			for iter < 200 {
+				let preset = presets[(workerId + iter) % 6]
 				let db = dbs[iter % 3]
-				let name = "svc-" + iter.ToString()
-				let res = RenderProjectFiles(ScaffoldOptions{ name: name; preset: workerPreset; db: db })
+				let name = "svc-" + workerId.ToString() + "-" + iter.ToString()
+				let res = RenderProjectFiles(ScaffoldOptions{ name: name; preset: preset; db: db })
 				match res {
 					.Ok(files) => {
-						if files.Len() < 9 {
+						if files.Len() < 8 {
 							ok = false
 						}
 					}
@@ -134,12 +135,15 @@ fun PathTraversalChecksRejectUnsafeInputs(t: ^testing.Test) {
 }
 
 @Test
-fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
-	let presets: List[Preset] = [.Api, .Crud, .Fullstack, .Desktop]
+fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
+	let presets: List[Preset] = [.Api, .Crud, .Fullstack, .Desktop, .Tui, .Mcp]
 	let dbs: List[DbBackend] = [.Memory, .Mysql, .Postgres]
+	let namePrefixes: List[String] = ["alpha", "beta-svc", "gamma_01"]
 	let badUsers = ForbiddenUsers()
 	let badHome = ForbiddenHome()
 	let badLegacy = ForbiddenLegacyRepo()
+	let badPrivKey = "BEGIN PRI" + "VATE KEY"
+	let badSkToken = "sk-li" + "ve-"
 
 	var pi: I64 = 0
 	for pi < presets.Len() {
@@ -147,7 +151,7 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 		for di < dbs.Len() {
 			let p = presets[pi]
 			let db = dbs[di]
-			let name = "demo-" + FormatPreset(p) + "-" + FormatDbBackend(db)
+			let name = namePrefixes[di] + "-" + FormatPreset(p) + "-" + FormatDbBackend(db)
 			let files = match RenderProjectFiles(ScaffoldOptions{ name: name; preset: p; db: db }) {
 				.Ok(list) => list
 				.Err(e) => {
@@ -161,6 +165,8 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Crud => 13
 				.Fullstack => 20
 				.Desktop => 18
+				.Tui => 8
+				.Mcp => 8
 			}
 			t.Equal(files.Len(), expectedMinCount)
 
@@ -175,6 +181,8 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				t.Assert(!f.content.Contains("pa" + "th ="), "forbidden path dep in " + f.relPath)
 				t.Assert(!f.content.Contains("sprou" + "t"), "stale legacy package name in " + f.relPath)
 				t.Assert(!f.content.Contains("Sprou" + "t"), "stale legacy symbol name in " + f.relPath)
+				t.Assert(!f.content.Contains(badPrivKey), "hardcoded private key in " + f.relPath)
+				t.Assert(!f.content.Contains(badSkToken), "hardcoded secret token in " + f.relPath)
 				fi += 1
 			}
 
@@ -185,9 +193,6 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 			t.Assert(!toml.content.Contains("[[bin]]"))
 			t.Assert(!toml.content.Contains("pure ="))
 
-			let envFile = t.AssertSome(FindFile(files, ".env.example"))
-			t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-
 			let ci = t.AssertSome(FindFile(files, ".github/workflows/ci.yml"))
 			t.Assert(ci.content.Contains("[ubuntu-latest, windows-latest]"))
 			t.Assert(ci.content.Contains("LIN_VERSION: \"0.20.2\""))
@@ -196,6 +201,8 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 
 			match p {
 				.Api => {
+					let envFile = t.AssertSome(FindFile(files, ".env.example"))
+					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
 					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
@@ -213,6 +220,8 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					t.Assert(appTest.content.Contains("/docs"))
 				}
 				.Crud => {
+					let envFile = t.AssertSome(FindFile(files, ".env.example"))
+					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
 					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
 					let sql = t.AssertSome(FindFile(files, "sql/001_init.sql"))
@@ -232,6 +241,8 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					}
 				}
 				.Fullstack => {
+					let envFile = t.AssertSome(FindFile(files, ".env.example"))
+					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
 					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
@@ -248,6 +259,8 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					t.Assert(vue.content.Contains("web-kit"))
 				}
 				.Desktop => {
+					let envFile = t.AssertSome(FindFile(files, ".env.example"))
+					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains("grove_webview = { pkg = \"lin-community/grove-webview\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("grove.desktop"))
@@ -257,6 +270,40 @@ fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					t.Assert(bridgeMd.content.Contains("React"))
 					let css = t.AssertSome(FindFile(files, "frontend/src/theme.css"))
 					t.Assert(css.content.Contains("#0EA5E9"))
+				}
+				.Tui => {
+					t.Assert(toml.content.Contains("\"lin-community/tui\" = \">=0.1.0\""))
+					let app = t.AssertSome(FindFile(files, "src/app.lin"))
+					t.Assert(app.content.Contains("import tui"))
+					t.Assert(app.content.Contains("pub struct Model"))
+					t.Assert(app.content.Contains("pub enum Msg"))
+					t.Assert(app.content.Contains("pub fun Update("))
+					t.Assert(app.content.Contains("pub fun View("))
+					t.Assert(app.content.Contains("#0EA5E9"))
+					t.Assert(app.content.Contains("#06B6D4"))
+					t.Assert(app.content.Contains("NO_COLOR"))
+					t.Assert(app.content.Contains("tui.Theme.NoColor()"))
+					let mainLin = t.AssertSome(FindFile(files, "src/main.lin"))
+					t.Assert(mainLin.content.Contains("tui.EnvNoColor()"))
+					let appTest = t.AssertSome(FindFile(files, "src/app_test.lin"))
+					t.Assert(appTest.content.Contains("tui.MockTerminal.New"))
+					t.Assert(appTest.content.Contains("tui.FrameRenderer.New"))
+				}
+				.Mcp => {
+					t.Assert(toml.content.Contains("\"lin-community/mcp\" = \">=0.1.0\""))
+					t.Assert(toml.content.Contains("json_schema = { pkg = \"lin-community/json-schema\", version = \">=0.1.0\" }"))
+					let app = t.AssertSome(FindFile(files, "src/app.lin"))
+					t.Assert(app.content.Contains("import json_schema"))
+					t.Assert(app.content.Contains("import mcp"))
+					t.Assert(app.content.Contains("ECHO_INPUT_SCHEMA"))
+					t.Assert(app.content.Contains("json_schema.Compile"))
+					t.Assert(app.content.Contains("json_schema.ValidateJson"))
+					t.Assert(app.content.Contains("mcp.NewTool"))
+					let mainLin = t.AssertSome(FindFile(files, "src/main.lin"))
+					t.Assert(mainLin.content.Contains("mcp.ServeStdio"))
+					let appTest = t.AssertSome(FindFile(files, "src/app_test.lin"))
+					t.Assert(appTest.content.Contains("mcp.McpClient.New()"))
+					t.Assert(appTest.content.Contains("-32602"))
 				}
 			}
 
@@ -395,6 +442,42 @@ fun ParseCliFlagsAndHelpers(t: ^testing.Test) {
 	t.Equal(opts.db, DbBackend.Mysql)
 	t.Equal(opts.targetDir, "out/demo")
 	t.Assert(opts.force)
+
+	let tuiP = match ParsePreset("TUI") {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail("ParsePreset(TUI) failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(tuiP, Preset.Tui)
+
+	let mcpP = match ParsePreset("mcp") {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail("ParsePreset(mcp) failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(mcpP, Preset.Mcp)
+
+	let tuiOpts = match ParseNewArgs(["my-tui", "--preset", "tui"]) {
+		.Ok(o) => o
+		.Err(e) => {
+			t.Fail("ParseNewArgs(tui) failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(tuiOpts.preset, Preset.Tui)
+
+	let mcpOpts = match ParseNewArgs(["my-mcp", "--preset=mcp"]) {
+		.Ok(o) => o
+		.Err(e) => {
+			t.Fail("ParseNewArgs(mcp) failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(mcpOpts.preset, Preset.Mcp)
 
 	match ParseNewArgs(["demo-app", "--preset"]) {
 		.Ok(_) => t.Fail("expected missing flag value error")

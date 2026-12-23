@@ -1,0 +1,121 @@
+//! Unit tests for `create-lin doctor` version parsing, classification, and missing-binary safety.
+
+@file:When(BuildTarget.IS_TEST)
+
+import std.fs
+import std.path
+import std.strings
+import std.testing
+import std.time
+
+@Test
+fun ParseAndClassifyLinVersions(t: ^testing.Test) {
+	t.Equal(t.AssertSome(ParseLinVersionOutput("lin 0.20.2 (aarch64-macos)")), "0.20.2")
+	t.Equal(t.AssertSome(ParseLinVersionOutput("lin 0.20.0-dev")), "0.20.0")
+	t.Equal(t.AssertSome(ParseLinVersionOutput("  0.19.12\n")), "0.19.12")
+	t.Assert(ParseLinVersionOutput("no semver here").IsNone())
+
+	t.Equal(t.AssertSome(CompareSemver("0.20.2", "0.20.2")), 0)
+	t.Equal(t.AssertSome(CompareSemver("0.20.0", "0.20.2")), -1)
+	t.Equal(t.AssertSome(CompareSemver("0.21.0", "0.20.2")), 1)
+	t.Assert(CompareSemver("bad", "0.20.2").IsNone())
+
+	t.Equal(ClassifyLinVersion("0.20.2"), "ok")
+	t.Equal(ClassifyLinVersion("0.21.0"), "ok")
+	t.Assert(ClassifyLinVersion("0.20.0").Contains("compatible"))
+	t.Assert(ClassifyLinVersion("0.19.9").Contains("outdated"))
+	t.Equal(ClassifyLinVersion("bad"), "unknown")
+}
+
+@Test
+fun ProbeMissingLinBinaryFailsGracefullyWithoutPanic(t: ^testing.Test) {
+	let res = ProbeLinBinary("lin_nonexistent_binary_create_lin_99999")
+	t.Assert(!res.found)
+	t.Equal(res.versionStatus, "not found")
+	t.Assert(res.detail.Len() > 0)
+
+	let report = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: res
+		tempOk: true
+		noColorStatus: "enabled"
+	}
+	let text = FormatDoctorReport(report)
+	t.Assert(text.Contains("create-lin " + VERSION))
+	t.Assert(text.Contains("not found"))
+	t.Assert(text.Contains("LIN_HOME"))
+	t.Assert(text.Contains(">=" + MIN_LIN_VERSION))
+	t.Assert(text.Contains(RECOMMENDED_LIN_VERSION))
+	t.Assert(text.Contains("enabled"))
+}
+
+@Test
+fun ResolveLinCandidatesAndFormatFoundReport(t: ^testing.Test) {
+	let c1 = ResolveLinCandidates(.None)
+	t.Equal(c1.Len(), 1)
+	t.Equal(c1[0], "lin")
+
+	let c2 = ResolveLinCandidates(.Some("   "))
+	t.Equal(c2.Len(), 1)
+	t.Equal(c2[0], "lin")
+
+	let report = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "macos"
+		hostArch: "aarch64"
+		linHomeStatus: "set"
+		linHomeValue: "/opt/lin"
+		linProbe: LinProbeResult{
+			found: true
+			binary: "/opt/lin/bin/lin"
+			rawOutput: "lin 0.20.2 (aarch64-macos)"
+			version: "0.20.2"
+			versionStatus: "ok"
+			detail: ""
+		}
+		tempOk: true
+		noColorStatus: "unset"
+	}
+	let text = FormatDoctorReport(report)
+	t.Assert(text.Contains("lin 0.20.2 (aarch64-macos)"))
+	t.Assert(text.Contains("[ok]"))
+	t.Assert(text.Contains("/opt/lin"))
+	t.Assert(text.Contains("/opt/lin/bin/lin"))
+}
+
+@Test
+fun WriteTuiAndMcpProjectsToUniqueTempSubdir(t: ^testing.Test) {
+	// WORKAROUND(lin): see LIN_ISSUES.md #ISSUE-076 (t.TempDir() reuses dir across runs).
+	let stamp = time.NowNanos().ToString()
+	let root = path.Path.New(t.TempDir()).Join("w23_" + stamp).AsString()
+	_ = fs.RemoveAll(root)
+	defer {
+		_ = fs.RemoveAll(root)
+	}
+
+	let tuiDir = path.Path.New(root).Join("tui-app").AsString()
+	let tuiWritten = match WriteProject(ScaffoldOptions{ name: "tui-app"; preset: .Tui; targetDir: tuiDir }) {
+		.Ok(list) => list
+		.Err(e) => {
+			t.Fail("WriteProject(tui) failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(tuiWritten.Len(), 8)
+	t.Assert(fs.Exists(path.Path.New(tuiDir).Join("src/app.lin").AsString()))
+
+	let mcpDir = path.Path.New(root).Join("mcp-srv").AsString()
+	let mcpWritten = match WriteProject(ScaffoldOptions{ name: "mcp-srv"; preset: .Mcp; targetDir: mcpDir }) {
+		.Ok(list) => list
+		.Err(e) => {
+			t.Fail("WriteProject(mcp) failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(mcpWritten.Len(), 8)
+	t.Assert(fs.Exists(path.Path.New(mcpDir).Join("src/app.lin").AsString()))
+}

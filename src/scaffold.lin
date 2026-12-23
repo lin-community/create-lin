@@ -6,7 +6,7 @@ import std.path
 import std.strings
 
 /// Version constant kept in sync with `lin.toml`.
-pub const VERSION: String = "0.1.0"
+pub const VERSION: String = "0.2.0"
 
 const MAX_PROJECT_NAME_LEN: I64 = 64
 const MAX_PATH_LEN: I64 = 512
@@ -17,6 +17,8 @@ pub enum Preset {
 	Crud
 	Fullstack
 	Desktop
+	Tui
+	Mcp
 }
 
 def Preset: Eq {
@@ -143,17 +145,21 @@ pub fun FormatPreset(p: Preset) -> String {
 		.Crud => "crud"
 		.Fullstack => "fullstack"
 		.Desktop => "desktop"
+		.Tui => "tui"
+		.Mcp => "mcp"
 	}
 }
 
-/// Parses a CLI preset string (`api`, `crud`, `fullstack`, `desktop`).
+/// Parses a CLI preset string (`api`, `crud`, `fullstack`, `desktop`, `tui`, `mcp`).
 pub fun ParsePreset(raw: String) -> Preset ! ScaffoldError {
 	let s = raw.Trim().ToAsciiLower()
 	if s == "api" { return .Ok(.Api) }
 	if s == "crud" { return .Ok(.Crud) }
 	if s == "fullstack" { return .Ok(.Fullstack) }
 	if s == "desktop" { return .Ok(.Desktop) }
-	.Err(ScaffoldError.InvalidConfig("unknown preset '" + raw + "' (expected api, crud, fullstack, or desktop)"))
+	if s == "tui" { return .Ok(.Tui) }
+	if s == "mcp" { return .Ok(.Mcp) }
+	.Err(ScaffoldError.InvalidConfig("unknown preset '" + raw + "' (expected api, crud, fullstack, desktop, tui, or mcp)"))
 }
 
 /// Formats a `DbBackend` as its CLI identifier.
@@ -338,6 +344,8 @@ pub fun RenderProjectFiles(opts: ScaffoldOptions) -> List[GeneratedFile] ! Scaff
 		.Crud => RenderCrudFiles(opts)
 		.Fullstack => RenderFullstackFiles(opts)
 		.Desktop => RenderDesktopFiles(opts)
+		.Tui => RenderTuiFiles(opts)
+		.Mcp => RenderMcpFiles(opts)
 	}
 	var i: I64 = 0
 	for i < files.Len() {

@@ -1,6 +1,5 @@
 //! CLI entrypoint for `create-lin` (`create-lin new`, `create-lin presets`, `create-lin doctor`).
 
-import std.fs
 import std.os
 import std.strings
 
@@ -8,14 +7,14 @@ fun PrintUsage() {
 	os.WriteStdout("create-lin " + VERSION + " - Offline Lin project scaffolder\n")
 	os.WriteStdout("\n")
 	os.WriteStdout("Usage:\n")
-	os.WriteStdout("  create-lin new <name> [--preset api|crud|fullstack|desktop] [--db memory|mysql|postgres] [--dir <path>] [--force]\n")
+	os.WriteStdout("  create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]\n")
 	os.WriteStdout("  create-lin presets\n")
 	os.WriteStdout("  create-lin doctor\n")
 	os.WriteStdout("  create-lin --version | --help\n")
 }
 
 fun PrintPresets() {
-	let lines = ["╭─ Available Presets ──────────────────────────────────────────────────────────╮\n", "│ api        web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)  │\n", "│ crud       api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres) │\n", "│ fullstack  crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)         │\n", "│ desktop    api + grove.desktop + grove-webview + window.__lin.invoke         │\n", "╰──────────────────────────────────────────────────────────────────────────────╯\n", "Database backends (--db): memory (default), mysql, postgres\n"]
+	let lines = ["╭─ Available Presets ──────────────────────────────────────────────────────────╮\n", "│ api        web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)  │\n", "│ crud       api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres) │\n", "│ fullstack  crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)         │\n", "│ desktop    api + grove.desktop + grove-webview + window.__lin.invoke         │\n", "│ tui        tui Elm Model/Msg/Update/View + Lin Cyan + NO_COLOR + MockTerm    │\n", "│ mcp        mcp stdio server + json-schema tool guard + headless tests        │\n", "╰──────────────────────────────────────────────────────────────────────────────╯\n", "Database backends (--db): memory (default), mysql, postgres\n"]
 	var i: I64 = 0
 	for i < lines.Len() {
 		os.WriteStdout(lines[i])
@@ -24,28 +23,9 @@ fun PrintPresets() {
 }
 
 fun RunDoctor() -> I64 {
-	let hostOs = os.HostOs()
-	let hostArch = os.HostArch()
-	let tempDir = os.TempDir()
-	let linHomeStatus = match os.LookupEnv("LIN_HOME") {
-		.Some(v) => if v.Len() > 0 { "set" } else { "empty" }
-		.None => "unset"
-	}
-	let tempOk = fs.Exists(tempDir) && fs.IsDir(tempDir)
-	let noColorStatus = match os.LookupEnv("NO_COLOR") {
-		.Some(v) => if v.Len() > 0 { "enabled" } else { "unset" }
-		.None => "unset"
-	}
-
-	os.WriteStdout("╭─ create-lin doctor ───────────────────────────────────────╮\n")
-	os.WriteStdout("│ version   : create-lin " + VERSION + "\n")
-	os.WriteStdout("│ host      : " + hostOs + "/" + hostArch + "\n")
-	os.WriteStdout("│ LIN_HOME  : " + linHomeStatus + "\n")
-	os.WriteStdout("│ temp dir  : " + (if tempOk { "ok" } else { "missing" }) + "\n")
-	os.WriteStdout("│ NO_COLOR  : " + noColorStatus + "\n")
-	os.WriteStdout("│ mode      : offline .rodata templates (zero network)\n")
-	os.WriteStdout("╰───────────────────────────────────────────────────────────╯\n")
-	if tempOk {
+	let report = CollectDoctorReport()
+	os.WriteStdout(FormatDoctorReport(report))
+	if report.tempOk {
 		0
 	} else {
 		1
@@ -152,7 +132,9 @@ fun RunNew(rest: List[String]) -> I64 {
 	}
 	os.WriteStdout("\nNext steps:\n")
 	os.WriteStdout("  cd " + opts.targetDir + "\n")
-	os.WriteStdout("  cp .env.example .env\n")
+	if opts.preset != .Tui && opts.preset != .Mcp {
+		os.WriteStdout("  cp .env.example .env\n")
+	}
 	os.WriteStdout("  lin fetch . && lin test --no-cache -v .\n")
 	0
 }

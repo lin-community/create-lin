@@ -1,0 +1,272 @@
+//! Environment diagnostics (`create-lin doctor`) with safe argv-array `lin --version` probing.
+
+import std.fs
+import std.os
+import std.path
+import std.process
+import std.strings
+
+/// Minimum Lin toolchain version supported by generated templates.
+pub const MIN_LIN_VERSION: String = "0.20.0"
+
+/// Recommended Lin toolchain version verified for `create-lin`.
+pub const RECOMMENDED_LIN_VERSION: String = "0.20.2"
+
+/// Outcome of probing a `lin` executable via argv `["--version"]` (zero shell interpolation).
+pub struct LinProbeResult {
+	pub found: Bool
+	pub binary: String
+	pub rawOutput: String
+	pub version: String
+	pub versionStatus: String
+	pub detail: String
+}
+
+/// Structured report returned by `CollectDoctorReport`.
+pub struct DoctorReport {
+	pub createLinVersion: String
+	pub hostOs: String
+	pub hostArch: String
+	pub linHomeStatus: String
+	pub linHomeValue: String
+	pub linProbe: LinProbeResult
+	pub tempOk: Bool
+	pub noColorStatus: String
+}
+
+@NoGC
+fun IsAsciiDigit(b: U8) -> Bool {
+	b >= b'0' && b <= b'9'
+}
+
+fun ParseUIntAt(s: String, start: I64) -> ?struct(I64, I64) {
+	let n = s.Len()
+	if start >= n || !IsAsciiDigit(s.ByteAt(start)) { return .None }
+	var acc: I64 = 0
+	var i = start
+	for i < n && IsAsciiDigit(s.ByteAt(i)) {
+		let d = (s.ByteAt(i) - b'0') as I64
+		if acc < 1000000000 {
+			acc = acc * 10 + d
+		}
+		i += 1
+	}
+	.Some(.(acc, i))
+}
+
+fun ParseSemverTriple(raw: String) -> ?struct(I64, I64, I64) {
+	let s = raw.Trim()
+	let p1 = match ParseUIntAt(s, 0) {
+		.Some(v) => v
+		.None => return .None
+	}
+	if p1.1 >= s.Len() || s.ByteAt(p1.1) != b'.' { return .None }
+	let p2 = match ParseUIntAt(s, p1.1 + 1) {
+		.Some(v) => v
+		.None => return .None
+	}
+	if p2.1 >= s.Len() || s.ByteAt(p2.1) != b'.' { return .None }
+	let p3 = match ParseUIntAt(s, p2.1 + 1) {
+		.Some(v) => v
+		.None => return .None
+	}
+	.Some(.(p1.0, p2.0, p3.0))
+}
+
+/// Extracts the first `major.minor.patch` version substring from `lin --version` output.
+pub fun ParseLinVersionOutput(raw: String) -> ?String {
+	let s = raw.Trim()
+	let n = s.Len()
+	var i: I64 = 0
+	for i < n {
+		if IsAsciiDigit(s.ByteAt(i)) {
+			if let .Some(p1) = ParseUIntAt(s, i) {
+				if p1.1 < n && s.ByteAt(p1.1) == b'.' {
+					if let .Some(p2) = ParseUIntAt(s, p1.1 + 1) {
+						if p2.1 < n && s.ByteAt(p2.1) == b'.' {
+							if let .Some(p3) = ParseUIntAt(s, p2.1 + 1) {
+								return .Some(s.Slice(i, p3.1))
+							}
+						}
+					}
+				}
+			}
+		}
+		i += 1
+	}
+	.None
+}
+
+/// Compares two `major.minor.patch` version strings (`-1`, `0`, `1`), or `.None` if malformed.
+pub fun CompareSemver(a: String, b: String) -> ?I64 {
+	let ta = match ParseSemverTriple(a) {
+		.Some(v) => v
+		.None => return .None
+	}
+	let tb = match ParseSemverTriple(b) {
+		.Some(v) => v
+		.None => return .None
+	}
+	if ta.0 != tb.0 { return .Some(if ta.0 < tb.0 { -1 } else { 1 }) }
+	if ta.1 != tb.1 { return .Some(if ta.1 < tb.1 { -1 } else { 1 }) }
+	if ta.2 != tb.2 { return .Some(if ta.2 < tb.2 { -1 } else { 1 }) }
+	.Some(0)
+}
+
+/// Classifies a parsed Lin version against `MIN_LIN_VERSION` and `RECOMMENDED_LIN_VERSION`.
+pub fun ClassifyLinVersion(ver: String) -> String {
+	match CompareSemver(ver, RECOMMENDED_LIN_VERSION) {
+		.Some(cmp) => {
+			if cmp >= 0 { return "ok" }
+		}
+		.None => return "unknown"
+	}
+	match CompareSemver(ver, MIN_LIN_VERSION) {
+		.Some(cmp) => {
+			if cmp >= 0 {
+				"compatible (recommended " + RECOMMENDED_LIN_VERSION + ")"
+			} else {
+				"outdated (requires >=" + MIN_LIN_VERSION + ", recommended " + RECOMMENDED_LIN_VERSION + ")"
+			}
+		}
+		.None => "unknown"
+	}
+}
+
+/// Builds candidate `lin` executable paths ordered by preference (`LIN_HOME/bin/lin`, then `PATH`).
+pub fun ResolveLinCandidates(linHomeOpt: ?String) -> List[String] {
+	let candidates: List[String] = []
+	if let .Some(rawHome) = linHomeOpt {
+		let home = rawHome.Trim()
+		if home.Len() > 0 {
+			let binName = if BuildTarget.OS == .Windows { "lin.exe" } else { "lin" }
+			let localBin = path.Path.New(home).Join("bin").Join(binName).AsString()
+			if fs.Exists(localBin) {
+				candidates.Push(localBin)
+			}
+		}
+	}
+	candidates.Push("lin")
+	candidates
+}
+
+/// Probes a specific executable with `["--version"]` using `std.process.Command` (no shell).
+pub fun ProbeLinBinary(program: String) -> LinProbeResult {
+	var cmd = process.Command.New(program)
+	cmd.Arg("--version")
+	match cmd.Output() {
+		.Ok(out) => {
+			let rawOut = if out.stdout.Trim().Len() > 0 { out.stdout.Trim() } else { out.stderr.Trim() }
+			if !out.IsSuccess() {
+				return LinProbeResult{
+					found: true
+					binary: program
+					rawOutput: rawOut
+					version: ""
+					versionStatus: "error"
+					detail: "exited with status " + out.status.ToString()
+				}
+			}
+			let ver = match ParseLinVersionOutput(rawOut) {
+				.Some(v) => v
+				.None => ""
+			}
+			let status = if ver.Len() > 0 { ClassifyLinVersion(ver) } else { "unknown" }
+			LinProbeResult{
+				found: true
+				binary: program
+				rawOutput: rawOut
+				version: ver
+				versionStatus: status
+				detail: ""
+			}
+		}
+		.Err(e) => LinProbeResult{
+			found: false
+			binary: program
+			rawOutput: ""
+			version: ""
+			versionStatus: "not found"
+			detail: e.ToString()
+		}
+	}
+}
+
+/// Probes the active Lin toolchain from `LIN_HOME/bin` (when present) or `PATH`.
+pub fun ProbeLinFromEnv(linHomeOpt: ?String) -> LinProbeResult {
+	let candidates = ResolveLinCandidates(linHomeOpt)
+	var last = LinProbeResult{
+		found: false
+		binary: "lin"
+		rawOutput: ""
+		version: ""
+		versionStatus: "not found"
+		detail: "lin executable not found in PATH or LIN_HOME/bin"
+	}
+	var i: I64 = 0
+	for i < candidates.Len() {
+		let res = ProbeLinBinary(candidates[i])
+		if res.found { return res }
+		last = res
+		i += 1
+	}
+	last
+}
+
+/// Collects host environment details and runs the `lin --version` probe.
+pub fun CollectDoctorReport() -> DoctorReport {
+	let tempDir = os.TempDir()
+	let linHomeOpt = os.LookupEnv("LIN_HOME")
+	let linHomeStatus = match linHomeOpt {
+		.Some(v) => if v.Trim().Len() > 0 { "set" } else { "empty" }
+		.None => "unset"
+	}
+	let linHomeValue = match linHomeOpt {
+		.Some(v) => v.Trim()
+		.None => ""
+	}
+	let noColorStatus = match os.LookupEnv("NO_COLOR") {
+		.Some(v) => if v.Len() > 0 { "enabled" } else { "unset" }
+		.None => "unset"
+	}
+	DoctorReport{
+		createLinVersion: VERSION
+		hostOs: os.HostOs()
+		hostArch: os.HostArch()
+		linHomeStatus: linHomeStatus
+		linHomeValue: linHomeValue
+		linProbe: ProbeLinFromEnv(linHomeOpt)
+		tempOk: fs.Exists(tempDir) && fs.IsDir(tempDir)
+		noColorStatus: noColorStatus
+	}
+}
+
+/// Formats a `DoctorReport` as deterministic plain-text CLI output (`NO_COLOR`-safe).
+pub fun FormatDoctorReport(r: DoctorReport) -> String {
+	let sb = StringBuilder.New()
+	sb.Append("╭─ create-lin doctor ───────────────────────────────────────────────╮\n")
+	sb.Append("│ version     : create-lin " + r.createLinVersion + "\n")
+	sb.Append("│ host        : " + r.hostOs + "/" + r.hostArch + "\n")
+	if r.linHomeStatus == "set" {
+		sb.Append("│ LIN_HOME    : " + r.linHomeValue + "\n")
+	} else {
+		sb.Append("│ LIN_HOME    : " + r.linHomeStatus + "\n")
+	}
+	if r.linProbe.found {
+		let display = if r.linProbe.rawOutput.Len() > 0 { r.linProbe.rawOutput } else { r.linProbe.binary }
+		sb.Append("│ lin version : " + display + " [" + r.linProbe.versionStatus + "]\n")
+		sb.Append("│ lin binary  : " + r.linProbe.binary + "\n")
+		if r.linProbe.detail.Len() > 0 {
+			sb.Append("│ lin detail  : " + r.linProbe.detail + "\n")
+		}
+	} else {
+		sb.Append("│ lin version : not found (" + r.linProbe.detail + ")\n")
+		sb.Append("│ hint        : install Lin >=" + MIN_LIN_VERSION + " (recommended " + RECOMMENDED_LIN_VERSION + ") or set LIN_HOME\n")
+	}
+	sb.Append("│ recommended : >=" + MIN_LIN_VERSION + " (verified " + RECOMMENDED_LIN_VERSION + ")\n")
+	sb.Append("│ temp dir    : " + (if r.tempOk { "ok" } else { "missing" }) + "\n")
+	sb.Append("│ NO_COLOR    : " + r.noColorStatus + "\n")
+	sb.Append("│ mode        : offline .rodata templates (zero network)\n")
+	sb.Append("╰───────────────────────────────────────────────────────────────────╯\n")
+	sb.Build()
+}

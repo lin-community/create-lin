@@ -1,6 +1,6 @@
 # create-lin
 
-Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, and `grove.desktop` + `grove-webview` projects.
+Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, `grove.desktop` + `grove-webview`, [`tui`](https://github.com/lin-community/tui), and [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) projects.
 
 ## Installation & Build
 
@@ -16,11 +16,13 @@ lin run . -- presets
 ## CLI Usage
 
 ```text
-create-lin new <name> [--preset api|crud|fullstack|desktop] [--db memory|mysql|postgres] [--dir <path>] [--force]
+create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]
 create-lin presets
 create-lin doctor
 create-lin --version | --help
 ```
+
+`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, reports the recommended minimum Lin version (`>=0.20.0`, verified `0.20.2`), and degrades gracefully with structured diagnostics when `lin` is absent from `PATH`.
 
 ### Presets
 
@@ -30,11 +32,13 @@ create-lin --version | --help
 | `crud` | `api` + `db` + `orm` | `WithTx` sample repo, `sql/001_init.sql` & `sql/items.sql` switched by `--db memory\|mysql\|postgres` |
 | `fullstack` | `crud` + `StaticSpa` | Minimal Vue 3 + TS + Vite shell using Lin Cyan Editorial tokens (`#0EA5E9` / `#06B6D4`) |
 | `desktop` | `grove.desktop` + `grove-webview` | Framework-agnostic `window.__lin.invoke(cmd, args)` bridge, Vue 3 + TS + Vite shell, React 10-line note |
+| `tui` | `tui` (`>=0.1.0`) | Elm `Model`/`Msg`/`Update`/`View` skeleton, Lin Cyan Editorial (`#0EA5E9` / `#06B6D4`), `NO_COLOR`, headless `MockTerminal` tests |
+| `mcp` | `mcp` (`>=0.1.0`) + `json-schema` (`json_schema`) | `stdio` JSON-RPC 2.0 server (`mcp.ServeStdio`), schema-guarded `echo` tool, headless handshake tests |
 
 ## Library API
 
 ```lin
-pub enum Preset { Api; Crud; Fullstack; Desktop }
+pub enum Preset { Api; Crud; Fullstack; Desktop; Tui; Mcp }
 pub enum DbBackend { Memory; Mysql; Postgres }
 pub struct ScaffoldOptions {
 	pub name: String
@@ -67,10 +71,10 @@ Measured with `lin bench . --samples 5 --time 200ms` on `Lin 0.20.2` (`aarch64-m
 
 | Benchmark | Median | Mean | B/op | allocs/op |
 |---|---:|---:|---:|---:|
-| `BenchRenderApiPreset` | `197.1 us` | `194.5 us` | `44.1 KB` | `80` |
-| `BenchRenderCrudPreset` | `271.7 us` | `234.1 us` | `54.5 KB` | `112` |
-| `BenchScaffoldToTempDir` | `2.0 ms` | `3.3 ms` | `46.2 KB` | `110` |
-| `BenchValidateProjectName1k` | `1.2 ms` | `1.3 ms` | `58.2 KB` | `745` |
+| `BenchRenderApiPreset` | `86.2 us` | `87.8 us` | `44.2 KB` | `80` |
+| `BenchRenderCrudPreset` | `139.8 us` | `153.3 us` | `54.5 KB` | `112` |
+| `BenchScaffoldToTempDir` | `1.5 ms` | `1.8 ms` | `46.0 KB` | `109` |
+| `BenchValidateProjectName1k` | `863.0 us` | `951.8 us` | `58.7 KB` | `752` |
 
 *Note*: `BenchValidateProjectName1k` rotates 5 valid and 3 invalid samples per 8 calls; invalid inputs allocate structured diagnostic messages inside `ScaffoldError`.
 
