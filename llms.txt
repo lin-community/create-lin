@@ -1,0 +1,100 @@
+# create-lin 0.2.0 — AI Quick Reference (llms.txt)
+
+> Zero-dependency offline CLI project scaffolder for `api`, `crud`, `fullstack`, `desktop`, `tui`, and `mcp` Lin applications with built-in environment `doctor`.
+
+- Package: `lin-community/create-lin` `0.2.0` (`lin >=0.20.0`, validated on `0.20.2`); `entry = "src"`; pure Lin, **zero dependencies**.
+- Tool repo (CLI entrypoint `src/main.lin`, no `[[bin]]` yet — awaits `Lin 0.21.0` for `lin install`); also exports `pub` scaffold/doctor APIs in root package.
+- 100% offline `.rodata` templates, zero network, zero `unsafe`, zero FFI; `.env.example` uses placeholders only.
+
+## CLI Commands, Flags & Exit Codes
+```text
+create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]
+create-lin presets
+create-lin doctor
+create-lin --version | --help
+```
+- Flags accept `--flag value` and `--flag=value`; `--force` / `-f` allows writing into a non-empty directory.
+- Defaults: `--preset api`, `--db memory`, `--dir <name>`, `--force false`. Values for `--preset` and `--db` are trimmed and case-insensitive.
+- Aliases: `--version` / `-V` / `version` (`create-lin 0.2.0`), `--help` / `-h` / `help`.
+- Rejects unknown flags (`-`), extra positional args, missing `<name>`, and missing flag values (exit `1`).
+- **`doctor` exit code gotcha**: exits `0` when `report.tempOk` is true, `1` when temp dir check fails — does **not** exit `1` when `lin` binary is missing!
+
+## Presets (6)
+All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env`, `.DS_Store`; plus `frontend/node_modules/`, `frontend/dist/` for `fullstack`/`desktop`), `.gitattributes` (`* text=auto eol=lf`), and `.github/workflows/ci.yml` (`ubuntu-latest` + `windows-latest`, pinned `LIN_VERSION: "0.20.2"`, `fmt --check`, `check --deny-warnings`, `test --no-cache -v`, `--race` on Linux).
+
+| Preset | Files | Lin Dependencies Emitted | Notes |
+|---|---:|---|---|
+| `api` | 9 | `web_kit >=0.1.0`, `grove >=0.3.2` | `GET /healthz`, `/openapi.json`, `/docs` (`exposeDocsInProd: false`), `trustProxyHeaders: false`, `.env.example`, `TestClient` tests |
+| `crud` | 13 | `api` + `db >=0.1.0`, `orm >=0.1.0`, `sql_builder >=0.1.0` (+ `mysql`/`postgres >=0.1.6`) | `sql/001_init.sql`, `sql/items.sql`, `Item` entity (`@Table`/`@Id`/`@Version`/`@SoftDelete`), `QueryWrapper`, `WithTx` |
+| `fullstack` | 20 | `crud` + Vue 3 / Vite 6 / TS 5.7 (`frontend/`) | `MountStaticSpa("/", "frontend/dist", "index.html")`, Vite dev proxy -> `127.0.0.1:8080` |
+| `desktop` | 18 | `grove >=0.3.3`, `grove_webview >=0.1.0` + Vue/Vite/TS | `DesktopApp` (`ping` + `StaticSpa`), `window.__lin.invoke` TS helper (`frontend/src/bridge.ts`), `BRIDGE.md` |
+| `tui` | 8 | `tui >=0.1.0` | No `.env.example`; Elm `Model`/`Msg`/`Update`/`View`, `EnvNoColor()`, `MockTerminal` + `FrameRenderer` tests |
+| `mcp` | 8 | `mcp >=0.1.0`, `json_schema >=0.1.0` | No `.env.example`; `mcp.ServeStdio`, `echo` tool with Draft 2020-12 schema (`additionalProperties: false`) |
+
+## Public API Surface
+
+### `src/scaffold.lin`
+- `const VERSION: String = "0.2.0"`
+- `enum Preset { Api Crud Fullstack Desktop Tui Mcp }`, `enum DbBackend { Memory Mysql Postgres }`
+- `struct ScaffoldOptions { pub name: String; pub preset: Preset = .Api; pub db: DbBackend = .Memory; pub targetDir: String = ""; pub force: Bool = false }`
+- `struct GeneratedFile { pub relPath: String; pub content: String }`
+- `enum ScaffoldErrorKind { InvalidName InvalidPath DirNotEmpty Io InvalidConfig }`
+- `struct ScaffoldError { pub kind: ScaffoldErrorKind; pub message: String }` — `.New(kind, msg)`, `.InvalidName`, `.InvalidPath`, `.DirNotEmpty`, `.Io`, `.InvalidConfig`.
+- `FormatPreset(p) -> String`, `ParsePreset(raw) -> Preset ! ScaffoldError`
+- `FormatDbBackend(db) -> String`, `ParseDbBackend(raw) -> DbBackend ! ScaffoldError`
+- `ProjectTitle(name) -> String`, `ProjectIdent(name) -> String` (replaces `-` with `_`)
+- `ValidateProjectName(name) -> Unit ! ScaffoldError`
+- `ValidateTargetDir(dir) -> Unit ! ScaffoldError`
+- `ValidateRelativePath(rel) -> Unit ! ScaffoldError`
+- `RenderProjectFiles(opts: ScaffoldOptions) -> List[GeneratedFile] ! ScaffoldError`
+- `WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError`
+
+### `src/doctor.lin`
+- `const MIN_LIN_VERSION: String = "0.20.0"`, `const RECOMMENDED_LIN_VERSION: String = "0.20.2"`
+- `struct LinProbeResult { found: Bool; binary: String; rawOutput: String; version: String; versionStatus: String; detail: String }`
+- `struct DoctorReport { createLinVersion: String; hostOs: String; hostArch: String; linHomeStatus: String; linHomeValue: String; linProbe: LinProbeResult; tempOk: Bool; noColorStatus: String }`
+- `ParseLinVersionOutput(raw) -> ?String`, `CompareSemver(a, b) -> ?I64`, `ClassifyLinVersion(ver) -> String`
+- `ResolveLinCandidates(linHomeOpt: ?String) -> List[String]` (prefers `$LIN_HOME/bin/lin` / `lin.exe`, then `"lin"` on `PATH`)
+- `ProbeLinBinary(program: String) -> LinProbeResult`, `ProbeLinFromEnv(linHomeOpt: ?String) -> LinProbeResult`
+- `CollectDoctorReport() -> DoctorReport`, `FormatDoctorReport(r: DoctorReport) -> String` (`NO_COLOR`-safe)
+
+### Template Renderers
+- `RenderApiFiles(opts)`, `RenderCrudFiles(opts)`, `RenderFullstackFiles(opts)`, `RenderDesktopFiles(opts)`, `RenderTuiFiles(opts)`, `RenderMcpFiles(opts)` -> `List[GeneratedFile]` (plus helpers `RenderCiYml`, `PushFile`, `RenderApiToml`, `RenderApiAppLin`, `RenderApiReadme`, `RenderCrudEnvExample`, `RenderCrudToml`, `RenderCrudSql`, `RenderCrudRepositoryLin`, `RenderCrudQueriesSql`, `RenderCrudReadme`).
+
+## Security, Guards & Gotchas
+- **`ValidateProjectName`**: strictly `^[a-z0-9][a-z0-9_-]{0,63}$` (1..64 bytes).
+- **`ValidateTargetDir`**: non-empty, `<= 512` bytes, rejects `\0`, `\`, `< 0x20`, `0x7F`, and any `..` segment (allows absolute paths and `.`).
+- **`ValidateRelativePath`** (checked on every `GeneratedFile.relPath`): non-empty, `<= 512` bytes, rejects `\0`, `\`, `< 0x20`, `0x7F`, leading/trailing `/`, Windows drive prefix (`C:`), `//`, `.`, and `..` segments.
+- **Overwrite guard (`WriteProject`)**: non-directory target -> `.InvalidPath`; non-empty directory with `force == false` -> `.DirNotEmpty`.
+- **Doctor subprocess safety**: uses `std.process.Command.New(program)` + `cmd.Arg("--version")` (argv array, zero shell interpolation).
+- **Template version skew note**: `api`/`crud`/`fullstack` templates currently emit `web_kit >=0.1.0` & `grove >=0.3.2` (latest `web-kit` is `0.2.0`, requiring `grove >=0.3.3`); `desktop` emits `grove_webview >=0.1.0` (latest is `0.2.0`).
+- **TUI preset gotcha**: uses `tui.Theme.Default().primary` / `tui.Color.Rgb(...)` instead of `tui.COLOR_PRIMARY.ToHex()` (`#ISSUE-077`).
+- **Test temp dir note**: `doctor_test.lin` isolates subdirs under `t.TempDir()` (`#ISSUE-076`).
+
+## Quick Recipes
+
+### 1. CLI Scaffolding & Environment Check
+```bash
+lin build .
+lin run . -- presets
+lin run . -- doctor
+lin run . -- new my-api --preset api
+lin run . -- new my-svc --preset crud --db postgres --dir ./out/my-svc
+lin run . -- new my-app --preset fullstack --db mysql --force
+```
+
+### 2. Programmatic Scaffold API
+```lin
+let files = try RenderProjectFiles(ScaffoldOptions{
+	name: "orders-api"
+	preset: .Crud
+	db: .Postgres
+})
+let written = try WriteProject(ScaffoldOptions{
+	name: "orders-api"
+	preset: .Crud
+	db: .Postgres
+	targetDir: "out/orders-api"
+	force: false
+})
+```
