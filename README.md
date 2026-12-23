@@ -4,14 +4,20 @@ Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https:/
 
 ## Installation & Build
 
-Requires [Lin](https://github.com/linlang-dev/lin) `>= 0.20.0` (verified on `Lin 0.20.2`):
+Requires [Lin](https://github.com/linlang-dev/lin) `>= 0.21.0` (verified on `Lin 0.21.0`):
 
 ```bash
+# Install globally via [[bin]] (Lin >= 0.21.0)
+lin install lin-community/create-lin
+# Or from a local checkout
+lin install --path .
+
+# Or build and run directly
 lin build .
 lin run . -- presets
 ```
 
-> Uses standard executable manifest `entry = "src"` + `src/main.lin` for `Lin 0.20.2` compatibility (`[[bin]]` will be added once `Lin 0.21.0` lands for `lin install`).
+> Release `0.3.0` adds `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation on `Lin 0.21.0`.
 
 ## CLI Usage
 
@@ -22,7 +28,7 @@ create-lin doctor
 create-lin --version | --help
 ```
 
-`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, reports the recommended minimum Lin version (`>=0.20.0`, verified `0.20.2`), and degrades gracefully with structured diagnostics when `lin` is absent from `PATH`.
+`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, reports the recommended minimum Lin version (`>=0.21.0`, verified `0.21.0`), and degrades gracefully with structured diagnostics when `lin` is absent from `PATH`.
 
 ### Presets
 
@@ -82,7 +88,6 @@ Measured with `lin bench . --samples 5 --time 200ms` on `Lin 0.20.2` (`aarch64-m
 
 - V1 is a non-interactive CLI generator (interactive wizard integration via `grove.cli` is planned later).
 - `create-lin` is an application tool repository and is not intended to be consumed as a library dependency by other packages.
-- `[[bin]]` global installation (`lin install`) awaits `Lin 0.21.0`.
 - Generated `fullstack` / `desktop` frontend shells expect Node.js / Vite locally for building `frontend/dist`.
 
 ## License

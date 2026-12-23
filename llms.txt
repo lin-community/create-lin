@@ -1,9 +1,9 @@
-# create-lin 0.2.0 — AI Quick Reference (llms.txt)
+# create-lin 0.3.0 — AI Quick Reference (llms.txt)
 
 > Zero-dependency offline CLI project scaffolder for `api`, `crud`, `fullstack`, `desktop`, `tui`, and `mcp` Lin applications with built-in environment `doctor`.
 
-- Package: `lin-community/create-lin` `0.2.0` (`lin >=0.20.0`, validated on `0.20.2`); `entry = "src"`; pure Lin, **zero dependencies**.
-- Tool repo (CLI entrypoint `src/main.lin`, no `[[bin]]` yet — awaits `Lin 0.21.0` for `lin install`); also exports `pub` scaffold/doctor APIs in root package.
+- Package: `lin-community/create-lin` `0.3.0` (`lin >=0.21.0`, validated on `0.21.0`); `entry = "src"`; pure Lin, **zero dependencies**.
+- Tool repo with `[[bin]]` (`name = "create-lin"`, `entry = "src"`) supporting `lin install` (`lin install lin-community/create-lin` / `lin install --path .`); also exports `pub` scaffold/doctor APIs in root package.
 - 100% offline `.rodata` templates, zero network, zero `unsafe`, zero FFI; `.env.example` uses placeholders only.
 
 ## CLI Commands, Flags & Exit Codes
@@ -15,12 +15,12 @@ create-lin --version | --help
 ```
 - Flags accept `--flag value` and `--flag=value`; `--force` / `-f` allows writing into a non-empty directory.
 - Defaults: `--preset api`, `--db memory`, `--dir <name>`, `--force false`. Values for `--preset` and `--db` are trimmed and case-insensitive.
-- Aliases: `--version` / `-V` / `version` (`create-lin 0.2.0`), `--help` / `-h` / `help`.
+- Aliases: `--version` / `-V` / `version` (`create-lin 0.3.0`), `--help` / `-h` / `help`.
 - Rejects unknown flags (`-`), extra positional args, missing `<name>`, and missing flag values (exit `1`).
 - **`doctor` exit code gotcha**: exits `0` when `report.tempOk` is true, `1` when temp dir check fails — does **not** exit `1` when `lin` binary is missing!
 
 ## Presets (6)
-All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env`, `.DS_Store`; plus `frontend/node_modules/`, `frontend/dist/` for `fullstack`/`desktop`), `.gitattributes` (`* text=auto eol=lf`), and `.github/workflows/ci.yml` (`ubuntu-latest` + `windows-latest`, pinned `LIN_VERSION: "0.20.2"`, `fmt --check`, `check --deny-warnings`, `test --no-cache -v`, `--race` on Linux).
+All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env`, `.DS_Store`; plus `frontend/node_modules/`, `frontend/dist/` for `fullstack`/`desktop`), `.gitattributes` (`* text=auto eol=lf`), and `.github/workflows/ci.yml` (`ubuntu-latest` + `windows-latest`, pinned `LIN_VERSION: "0.21.0"`, `fmt --check`, `check --deny-warnings`, `test --no-cache -v`, `--race` on Linux).
 
 | Preset | Files | Lin Dependencies Emitted | Notes |
 |---|---:|---|---|
@@ -34,7 +34,7 @@ All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env
 ## Public API Surface
 
 ### `src/scaffold.lin`
-- `const VERSION: String = "0.2.0"`
+- `const VERSION: String = "0.3.0"`
 - `enum Preset { Api Crud Fullstack Desktop Tui Mcp }`, `enum DbBackend { Memory Mysql Postgres }`
 - `struct ScaffoldOptions { pub name: String; pub preset: Preset = .Api; pub db: DbBackend = .Memory; pub targetDir: String = ""; pub force: Bool = false }`
 - `struct GeneratedFile { pub relPath: String; pub content: String }`
@@ -50,7 +50,7 @@ All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env
 - `WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError`
 
 ### `src/doctor.lin`
-- `const MIN_LIN_VERSION: String = "0.20.0"`, `const RECOMMENDED_LIN_VERSION: String = "0.20.2"`
+- `const MIN_LIN_VERSION: String = "0.21.0"`, `const RECOMMENDED_LIN_VERSION: String = "0.21.0"`
 - `struct LinProbeResult { found: Bool; binary: String; rawOutput: String; version: String; versionStatus: String; detail: String }`
 - `struct DoctorReport { createLinVersion: String; hostOs: String; hostArch: String; linHomeStatus: String; linHomeValue: String; linProbe: LinProbeResult; tempOk: Bool; noColorStatus: String }`
 - `ParseLinVersionOutput(raw) -> ?String`, `CompareSemver(a, b) -> ?I64`, `ClassifyLinVersion(ver) -> String`
@@ -68,8 +68,8 @@ All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env
 - **Overwrite guard (`WriteProject`)**: non-directory target -> `.InvalidPath`; non-empty directory with `force == false` -> `.DirNotEmpty`.
 - **Doctor subprocess safety**: uses `std.process.Command.New(program)` + `cmd.Arg("--version")` (argv array, zero shell interpolation).
 - **Template version skew note**: `api`/`crud`/`fullstack` templates currently emit `web_kit >=0.1.0` & `grove >=0.3.2` (latest `web-kit` is `0.2.0`, requiring `grove >=0.3.3`); `desktop` emits `grove_webview >=0.1.0` (latest is `0.2.0`).
-- **TUI preset gotcha**: uses `tui.Theme.Default().primary` / `tui.Color.Rgb(...)` instead of `tui.COLOR_PRIMARY.ToHex()` (`#ISSUE-077`).
-- **Test temp dir note**: `doctor_test.lin` isolates subdirs under `t.TempDir()` (`#ISSUE-076`).
+- **TUI preset note**: uses `tui.Theme.Default().primary` / `tui.Color.Rgb(...)` cleanly (`#ISSUE-077` fixed in `Lin 0.21.0`).
+- **Test temp dir note**: `doctor_test.lin` isolates subdirs under `t.TempDir()` (`#ISSUE-076` fixed in `Lin 0.21.0`).
 
 ## Quick Recipes
 

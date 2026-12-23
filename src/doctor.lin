@@ -7,10 +7,10 @@ import std.process
 import std.strings
 
 /// Minimum Lin toolchain version supported by generated templates.
-pub const MIN_LIN_VERSION: String = "0.20.0"
+pub const MIN_LIN_VERSION: String = "0.21.0"
 
 /// Recommended Lin toolchain version verified for `create-lin`.
-pub const RECOMMENDED_LIN_VERSION: String = "0.20.2"
+pub const RECOMMENDED_LIN_VERSION: String = "0.21.0"
 
 /// Outcome of probing a `lin` executable via argv `["--version"]` (zero shell interpolation).
 pub struct LinProbeResult {

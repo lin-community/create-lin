@@ -188,14 +188,14 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 
 			let toml = t.AssertSome(FindFile(files, "lin.toml"))
 			t.Assert(toml.content.Contains("name = \"" + name + "\""))
-			t.Assert(toml.content.Contains("lin = \">=0.20.0\""))
+			t.Assert(toml.content.Contains("lin = \">=0.21.0\""))
 			t.Assert(toml.content.Contains("entry = \"src\""))
 			t.Assert(!toml.content.Contains("[[bin]]"))
 			t.Assert(!toml.content.Contains("pure ="))
 
 			let ci = t.AssertSome(FindFile(files, ".github/workflows/ci.yml"))
 			t.Assert(ci.content.Contains("[ubuntu-latest, windows-latest]"))
-			t.Assert(ci.content.Contains("LIN_VERSION: \"0.20.2\""))
+			t.Assert(ci.content.Contains("LIN_VERSION: \"0.21.0\""))
 			t.Assert(ci.content.Contains("lin test --no-cache -v ."))
 			t.Assert(ci.content.Contains("lin test --no-cache --race -v ."))
 

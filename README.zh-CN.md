@@ -4,14 +4,20 @@
 
 ## 构建与运行
 
-需要 [Lin](https://github.com/linlang-dev/lin) `>= 0.20.0`（已在 `Lin 0.20.2` 验证）：
+需要 [Lin](https://github.com/linlang-dev/lin) `>= 0.21.0`（已在 `Lin 0.21.0` 验证）：
 
 ```bash
+# 通过 [[bin]] 全局安装（Lin >= 0.21.0）
+lin install lin-community/create-lin
+# 或从本地仓库安装
+lin install --path .
+
+# 或直接构建运行
 lin build .
 lin run . -- presets
 ```
 
-> 为兼容 `Lin 0.20.2`，当前使用标准可执行配置 `entry = "src"` + `src/main.lin`；待 `Lin 0.21.0` 发布后补充 `[[bin]]` 支持 `lin install` 全局安装。
+> `0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
 
 ## CLI 命令
 
@@ -22,7 +28,7 @@ create-lin doctor
 create-lin --version | --help
 ```
 
-`create-lin doctor` 通过 `std.process.Command` 参数数组安全探测 `lin --version`（零 shell 字符串拼接），输出 `LIN_HOME` 与推荐最低版本提示（`>=0.20.0`，验证版本 `0.20.2`）；当 `PATH` 中缺失 `lin` 时返回结构化诊断信息且绝不 panic。
+`create-lin doctor` 通过 `std.process.Command` 参数数组安全探测 `lin --version`（零 shell 字符串拼接），输出 `LIN_HOME` 与推荐最低版本提示（`>=0.21.0`，验证版本 `0.21.0`）；当 `PATH` 中缺失 `lin` 时返回结构化诊断信息且绝不 panic。
 
 ### 内置模板预设
 
@@ -82,7 +88,6 @@ pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError
 
 - V1 为纯命令行非交互生成（后续可按需接入 `grove.cli` 交互向导）。
 - `create-lin` 是独立应用工具仓，不作为其他库仓的依赖。
-- `[[bin]]` 全局安装（`lin install`）需等待 `Lin 0.21.0`。
 - 生成的 `fullstack` / `desktop` 前端模板需在本地使用 Node.js / Vite 构建 `frontend/dist`。
 
 ## 许可证

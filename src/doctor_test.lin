@@ -10,19 +10,19 @@ import std.time
 
 @Test
 fun ParseAndClassifyLinVersions(t: ^testing.Test) {
-	t.Equal(t.AssertSome(ParseLinVersionOutput("lin 0.20.2 (aarch64-macos)")), "0.20.2")
-	t.Equal(t.AssertSome(ParseLinVersionOutput("lin 0.20.0-dev")), "0.20.0")
-	t.Equal(t.AssertSome(ParseLinVersionOutput("  0.19.12\n")), "0.19.12")
+	t.Equal(t.AssertSome(ParseLinVersionOutput("lin 0.21.0 (aarch64-macos)")), "0.21.0")
+	t.Equal(t.AssertSome(ParseLinVersionOutput("lin 0.21.0-dev")), "0.21.0")
+	t.Equal(t.AssertSome(ParseLinVersionOutput("  0.20.2\n")), "0.20.2")
 	t.Assert(ParseLinVersionOutput("no semver here").IsNone())
 
-	t.Equal(t.AssertSome(CompareSemver("0.20.2", "0.20.2")), 0)
-	t.Equal(t.AssertSome(CompareSemver("0.20.0", "0.20.2")), -1)
-	t.Equal(t.AssertSome(CompareSemver("0.21.0", "0.20.2")), 1)
-	t.Assert(CompareSemver("bad", "0.20.2").IsNone())
+	t.Equal(t.AssertSome(CompareSemver("0.21.0", "0.21.0")), 0)
+	t.Equal(t.AssertSome(CompareSemver("0.20.2", "0.21.0")), -1)
+	t.Equal(t.AssertSome(CompareSemver("0.22.0", "0.21.0")), 1)
+	t.Assert(CompareSemver("bad", "0.21.0").IsNone())
 
-	t.Equal(ClassifyLinVersion("0.20.2"), "ok")
 	t.Equal(ClassifyLinVersion("0.21.0"), "ok")
-	t.Assert(ClassifyLinVersion("0.20.0").Contains("compatible"))
+	t.Equal(ClassifyLinVersion("0.22.0"), "ok")
+	t.Assert(ClassifyLinVersion("0.20.2").Contains("outdated"))
 	t.Assert(ClassifyLinVersion("0.19.9").Contains("outdated"))
 	t.Equal(ClassifyLinVersion("bad"), "unknown")
 }
@@ -72,8 +72,8 @@ fun ResolveLinCandidatesAndFormatFoundReport(t: ^testing.Test) {
 		linProbe: LinProbeResult{
 			found: true
 			binary: "/opt/lin/bin/lin"
-			rawOutput: "lin 0.20.2 (aarch64-macos)"
-			version: "0.20.2"
+			rawOutput: "lin 0.21.0 (aarch64-macos)"
+			version: "0.21.0"
 			versionStatus: "ok"
 			detail: ""
 		}
@@ -81,7 +81,7 @@ fun ResolveLinCandidatesAndFormatFoundReport(t: ^testing.Test) {
 		noColorStatus: "unset"
 	}
 	let text = FormatDoctorReport(report)
-	t.Assert(text.Contains("lin 0.20.2 (aarch64-macos)"))
+	t.Assert(text.Contains("lin 0.21.0 (aarch64-macos)"))
 	t.Assert(text.Contains("[ok]"))
 	t.Assert(text.Contains("/opt/lin"))
 	t.Assert(text.Contains("/opt/lin/bin/lin"))
@@ -89,7 +89,7 @@ fun ResolveLinCandidatesAndFormatFoundReport(t: ^testing.Test) {
 
 @Test
 fun WriteTuiAndMcpProjectsToUniqueTempSubdir(t: ^testing.Test) {
-	// WORKAROUND(lin): see LIN_ISSUES.md #ISSUE-076 (t.TempDir() reuses dir across runs).
+	// Unique temp subdir per run (ISSUE-076 fixed in Lin 0.21.0).
 	let stamp = time.NowNanos().ToString()
 	let root = path.Path.New(t.TempDir()).Join("w23_" + stamp).AsString()
 	_ = fs.RemoveAll(root)
