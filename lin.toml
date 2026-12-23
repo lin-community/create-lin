@@ -1,0 +1,10 @@
+[package]
+name = "create-lin"
+version = "0.1.0"
+lin = ">=0.20.0"
+entry = "src"
+description = "Zero-dependency offline CLI project scaffolder for web-kit/grove/db/orm/fullstack/desktop Lin applications."
+description_zh = "面向 web-kit/grove/db/orm/fullstack/desktop 应用的零依赖离线 Lin 项目脚手架 CLI。"
+license = "Apache-2.0"
+
+[dependencies]

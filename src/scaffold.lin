@@ -1,0 +1,414 @@
+//! Core project scaffolder types, strict validation, rendering, and safe disk writing.
+
+import std.fs
+import std.io
+import std.path
+import std.strings
+
+/// Version constant kept in sync with `lin.toml`.
+pub const VERSION: String = "0.1.0"
+
+const MAX_PROJECT_NAME_LEN: I64 = 64
+const MAX_PATH_LEN: I64 = 512
+
+/// Built-in offline project template presets.
+pub enum Preset {
+	Api
+	Crud
+	Fullstack
+	Desktop
+}
+
+def Preset: Eq {
+	pub fun Eq(self, other: Preset) -> Bool {
+		FormatPreset(self) == FormatPreset(other)
+	}
+}
+
+def Preset: ToString {
+	pub fun ToString(self) -> String {
+		FormatPreset(self)
+	}
+}
+
+/// Database backend flavor used by `crud` and `fullstack` templates.
+pub enum DbBackend {
+	Memory
+	Mysql
+	Postgres
+}
+
+def DbBackend: Eq {
+	pub fun Eq(self, other: DbBackend) -> Bool {
+		FormatDbBackend(self) == FormatDbBackend(other)
+	}
+}
+
+def DbBackend: ToString {
+	pub fun ToString(self) -> String {
+		FormatDbBackend(self)
+	}
+}
+
+/// Options controlling project generation and disk writes.
+pub struct ScaffoldOptions {
+	pub name: String
+	pub preset: Preset = .Api
+	pub db: DbBackend = .Memory
+	pub targetDir: String = ""
+	pub force: Bool = false
+}
+
+/// A single generated file relative to the target project root.
+pub struct GeneratedFile {
+	pub relPath: String
+	pub content: String
+}
+
+/// Structured error categories returned by `create-lin`.
+pub enum ScaffoldErrorKind {
+	InvalidName
+	InvalidPath
+	DirNotEmpty
+	Io
+	InvalidConfig
+}
+
+def ScaffoldErrorKind: Eq {
+	pub fun Eq(self, other: ScaffoldErrorKind) -> Bool {
+		self.ToString() == other.ToString()
+	}
+}
+
+def ScaffoldErrorKind: ToString {
+	pub fun ToString(self) -> String {
+		match self {
+			.InvalidName => "InvalidName"
+			.InvalidPath => "InvalidPath"
+			.DirNotEmpty => "DirNotEmpty"
+			.Io => "Io"
+			.InvalidConfig => "InvalidConfig"
+		}
+	}
+}
+
+/// Structured error value returned by validation, rendering, and write operations.
+pub struct ScaffoldError {
+	pub kind: ScaffoldErrorKind
+	pub message: String
+}
+
+def ScaffoldError {
+	pub fun New(kind: ScaffoldErrorKind, message: String) -> ScaffoldError {
+		ScaffoldError{ kind: kind; message: message }
+	}
+
+	pub fun InvalidName(msg: String) -> ScaffoldError {
+		ScaffoldError{ kind: .InvalidName; message: msg }
+	}
+
+	pub fun InvalidPath(msg: String) -> ScaffoldError {
+		ScaffoldError{ kind: .InvalidPath; message: msg }
+	}
+
+	pub fun DirNotEmpty(msg: String) -> ScaffoldError {
+		ScaffoldError{ kind: .DirNotEmpty; message: msg }
+	}
+
+	pub fun Io(msg: String) -> ScaffoldError {
+		ScaffoldError{ kind: .Io; message: msg }
+	}
+
+	pub fun InvalidConfig(msg: String) -> ScaffoldError {
+		ScaffoldError{ kind: .InvalidConfig; message: msg }
+	}
+}
+
+def ScaffoldError: Eq {
+	pub fun Eq(self, other: ScaffoldError) -> Bool {
+		self.kind == other.kind && self.message == other.message
+	}
+}
+
+def ScaffoldError: ToString {
+	pub fun ToString(self) -> String {
+		self.kind.ToString() + ": " + self.message
+	}
+}
+
+/// Formats a `Preset` as its CLI identifier.
+pub fun FormatPreset(p: Preset) -> String {
+	match p {
+		.Api => "api"
+		.Crud => "crud"
+		.Fullstack => "fullstack"
+		.Desktop => "desktop"
+	}
+}
+
+/// Parses a CLI preset string (`api`, `crud`, `fullstack`, `desktop`).
+pub fun ParsePreset(raw: String) -> Preset ! ScaffoldError {
+	let s = raw.Trim().ToAsciiLower()
+	if s == "api" { return .Ok(.Api) }
+	if s == "crud" { return .Ok(.Crud) }
+	if s == "fullstack" { return .Ok(.Fullstack) }
+	if s == "desktop" { return .Ok(.Desktop) }
+	.Err(ScaffoldError.InvalidConfig("unknown preset '" + raw + "' (expected api, crud, fullstack, or desktop)"))
+}
+
+/// Formats a `DbBackend` as its CLI identifier.
+pub fun FormatDbBackend(db: DbBackend) -> String {
+	match db {
+		.Memory => "memory"
+		.Mysql => "mysql"
+		.Postgres => "postgres"
+	}
+}
+
+/// Parses a CLI database backend string (`memory`, `mysql`, `postgres`).
+pub fun ParseDbBackend(raw: String) -> DbBackend ! ScaffoldError {
+	let s = raw.Trim().ToAsciiLower()
+	if s == "memory" { return .Ok(.Memory) }
+	if s == "mysql" { return .Ok(.Mysql) }
+	if s == "postgres" { return .Ok(.Postgres) }
+	.Err(ScaffoldError.InvalidConfig("unknown db backend '" + raw + "' (expected memory, mysql, or postgres)"))
+}
+
+/// Converts a validated project name into a Title/Display identifier.
+pub fun ProjectTitle(name: String) -> String {
+	let n = name.Len()
+	if n == 0 { return "Lin App" }
+	let sb = StringBuilder.WithCapacity(n)
+	var upperNext = true
+	var i: I64 = 0
+	for i < n {
+		let b = name.ByteAt(i)
+		if b == b'-' || b == b'_' {
+			sb.AppendByte(b' ')
+			upperNext = true
+		} else if upperNext && b >= b'a' && b <= b'z' {
+			sb.AppendByte(b - 32u8)
+			upperNext = false
+		} else {
+			sb.AppendByte(b)
+			upperNext = false
+		}
+		i += 1
+	}
+	sb.Build()
+}
+
+/// Converts a project name into a valid Lin module/alias stem (replaces `-` with `_`).
+pub fun ProjectIdent(name: String) -> String {
+	let n = name.Len()
+	let sb = StringBuilder.WithCapacity(n)
+	var i: I64 = 0
+	for i < n {
+		let b = name.ByteAt(i)
+		if b == b'-' {
+			sb.AppendByte(b'_')
+		} else {
+			sb.AppendByte(b)
+		}
+		i += 1
+	}
+	sb.Build()
+}
+
+@NoGC
+fun IsLowerAlphaNum(b: U8) -> Bool {
+	b >= b'a' && b <= b'z' || b >= b'0' && b <= b'9'
+}
+
+/// Validates a package/project name against `^[a-z0-9][a-z0-9_-]{0,63}$`.
+pub fun ValidateProjectName(name: String) -> Unit ! ScaffoldError {
+	let n = name.Len()
+	if n == 0 {
+		return .Err(ScaffoldError.InvalidName("project name must not be empty"))
+	}
+	if n > MAX_PROJECT_NAME_LEN {
+		return .Err(ScaffoldError.InvalidName("project name must be at most 64 bytes"))
+	}
+	let first = name.ByteAt(0)
+	if !IsLowerAlphaNum(first) {
+		return .Err(ScaffoldError.InvalidName("project name must start with lowercase ASCII letter or digit: '" + name + "'"))
+	}
+	var i: I64 = 1
+	for i < n {
+		let b = name.ByteAt(i)
+		if !IsLowerAlphaNum(b) && b != b'_' && b != b'-' {
+			return .Err(ScaffoldError.InvalidName("project name must match ^[a-z0-9][a-z0-9_-]{0,63}$: '" + name + "'"))
+		}
+		i += 1
+	}
+	.Ok(.())
+}
+
+fun HasControlOrBackslash(s: String) -> Bool {
+	let n = s.Len()
+	var i: I64 = 0
+	for i < n {
+		let b = s.ByteAt(i)
+		if b == 0u8 || b == b'\\' || b < 0x20u8 || b == 0x7Fu8 { return true }
+		i += 1
+	}
+	false
+}
+
+fun HasDotDotSegment(s: String) -> Bool {
+	let n = s.Len()
+	var segStart: I64 = 0
+	var i: I64 = 0
+	for i <= n {
+		if i == n || s.ByteAt(i) == b'/' {
+			let segLen = i - segStart
+			if segLen == 2 && s.ByteAt(segStart) == b'.' && s.ByteAt(segStart + 1) == b'.' {
+				return true
+			}
+			segStart = i + 1
+		}
+		i += 1
+	}
+	false
+}
+
+/// Validates a target output directory string, rejecting NUL, control bytes,
+/// backslashes, and `..` path traversal segments.
+pub fun ValidateTargetDir(dir: String) -> Unit ! ScaffoldError {
+	if dir.Len() == 0 {
+		return .Err(ScaffoldError.InvalidPath("target directory must not be empty"))
+	}
+	if dir.Len() > MAX_PATH_LEN {
+		return .Err(ScaffoldError.InvalidPath("target directory exceeds 512 bytes"))
+	}
+	if HasControlOrBackslash(dir) {
+		return .Err(ScaffoldError.InvalidPath("target directory contains forbidden control byte, NUL, or backslash"))
+	}
+	if HasDotDotSegment(dir) {
+		return .Err(ScaffoldError.InvalidPath("target directory must not contain '..' traversal segments"))
+	}
+	.Ok(.())
+}
+
+/// Validates a generated file relative path, rejecting empty, absolute, drive-prefixed,
+/// backslash, NUL/control, empty segment, `.`, and `..` traversal paths.
+pub fun ValidateRelativePath(rel: String) -> Unit ! ScaffoldError {
+	let n = rel.Len()
+	if n == 0 {
+		return .Err(ScaffoldError.InvalidPath("relative path must not be empty"))
+	}
+	if n > MAX_PATH_LEN {
+		return .Err(ScaffoldError.InvalidPath("relative path exceeds 512 bytes"))
+	}
+	if HasControlOrBackslash(rel) {
+		return .Err(ScaffoldError.InvalidPath("relative path contains forbidden control byte, NUL, or backslash"))
+	}
+	if rel.ByteAt(0) == b'/' || rel.ByteAt(n - 1) == b'/' {
+		return .Err(ScaffoldError.InvalidPath("relative path must be relative without leading or trailing '/'"))
+	}
+	if n >= 2 && rel.ByteAt(1) == b':' {
+		return .Err(ScaffoldError.InvalidPath("relative path must not start with a drive prefix"))
+	}
+	var segStart: I64 = 0
+	var i: I64 = 0
+	for i <= n {
+		if i == n || rel.ByteAt(i) == b'/' {
+			let segLen = i - segStart
+			if segLen == 0 {
+				return .Err(ScaffoldError.InvalidPath("relative path contains empty segment"))
+			}
+			if segLen == 1 && rel.ByteAt(segStart) == b'.' {
+				return .Err(ScaffoldError.InvalidPath("relative path must not contain '.' segment"))
+			}
+			if segLen == 2 && rel.ByteAt(segStart) == b'.' && rel.ByteAt(segStart + 1) == b'.' {
+				return .Err(ScaffoldError.InvalidPath("relative path must not contain '..' segment"))
+			}
+			segStart = i + 1
+		}
+		i += 1
+	}
+	.Ok(.())
+}
+
+/// Renders all files for the requested preset and database backend entirely in memory.
+pub fun RenderProjectFiles(opts: ScaffoldOptions) -> List[GeneratedFile] ! ScaffoldError {
+	try ValidateProjectName(opts.name)
+	let files = match opts.preset {
+		.Api => RenderApiFiles(opts)
+		.Crud => RenderCrudFiles(opts)
+		.Fullstack => RenderFullstackFiles(opts)
+		.Desktop => RenderDesktopFiles(opts)
+	}
+	var i: I64 = 0
+	for i < files.Len() {
+		try ValidateRelativePath(files[i].relPath)
+		i += 1
+	}
+	.Ok(files)
+}
+
+fun FormatIoErr(op: String, pathStr: String, e: io.IoError) -> ScaffoldError {
+	ScaffoldError.Io(op + " '" + pathStr + "': " + e.ToString())
+}
+
+/// Writes the rendered project files into `opts.targetDir` (or `opts.name` when empty).
+///
+/// Fails closed with `ScaffoldErrorKind.DirNotEmpty` if the destination directory exists
+/// and contains entries while `opts.force == false`.
+pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError {
+	try ValidateProjectName(opts.name)
+	let outDirRaw = if opts.targetDir.Len() == 0 { opts.name } else { opts.targetDir }
+	try ValidateTargetDir(outDirRaw)
+	let files = try RenderProjectFiles(opts)
+
+	let outDir = path.Path.New(outDirRaw).Clean()
+	if fs.Exists(outDir.AsString()) {
+		if !fs.IsDir(outDir.AsString()) {
+			return .Err(ScaffoldError.InvalidPath("target path exists and is not a directory: " + outDir.AsString()))
+		}
+		if !opts.force {
+			let entries = match fs.ListEntries(outDir.AsString()) {
+				.Ok(list) => list
+				.Err(e) => return .Err(FormatIoErr("list directory", outDir.AsString(), e))
+			}
+			var hasReal = false
+			var ei: I64 = 0
+			for ei < entries.Len() {
+				if entries[ei] != "." && entries[ei] != ".." {
+					hasReal = true
+					break
+				}
+				ei += 1
+			}
+			if hasReal {
+				return .Err(ScaffoldError.DirNotEmpty("target directory is not empty: " + outDir.AsString() + " (use --force to overwrite)"))
+			}
+		}
+	} else {
+		match fs.EnsureDir(outDir.AsString()) {
+			.Ok(_) => {}
+			.Err(e) => return .Err(FormatIoErr("create directory", outDir.AsString(), e))
+		}
+	}
+
+	let written = List[String].WithCapacity(files.Len())
+	var i: I64 = 0
+	for i < files.Len() {
+		let f = files[i]
+		let fullPath = outDir.Join(f.relPath)
+		let parent = fullPath.Dir().AsString()
+		if parent.Len() > 0 && parent != "." {
+			match fs.EnsureDir(parent) {
+				.Ok(_) => {}
+				.Err(e) => return .Err(FormatIoErr("create directory", parent, e))
+			}
+		}
+		match fs.WriteText(fullPath.AsString(), f.content) {
+			.Ok(_) => {}
+			.Err(e) => return .Err(FormatIoErr("write file", fullPath.AsString(), e))
+		}
+		written.Push(f.relPath)
+		i += 1
+	}
+	.Ok(written)
+}

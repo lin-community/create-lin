@@ -1,0 +1,202 @@
+//! CLI entrypoint for `create-lin` (`create-lin new`, `create-lin presets`, `create-lin doctor`).
+
+import std.fs
+import std.os
+import std.strings
+
+fun PrintUsage() {
+	os.WriteStdout("create-lin " + VERSION + " - Offline Lin project scaffolder\n")
+	os.WriteStdout("\n")
+	os.WriteStdout("Usage:\n")
+	os.WriteStdout("  create-lin new <name> [--preset api|crud|fullstack|desktop] [--db memory|mysql|postgres] [--dir <path>] [--force]\n")
+	os.WriteStdout("  create-lin presets\n")
+	os.WriteStdout("  create-lin doctor\n")
+	os.WriteStdout("  create-lin --version | --help\n")
+}
+
+fun PrintPresets() {
+	let lines = ["╭─ Available Presets ──────────────────────────────────────────────────────────╮\n", "│ api        web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)  │\n", "│ crud       api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres) │\n", "│ fullstack  crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)         │\n", "│ desktop    api + grove.desktop + grove-webview + window.__lin.invoke         │\n", "╰──────────────────────────────────────────────────────────────────────────────╯\n", "Database backends (--db): memory (default), mysql, postgres\n"]
+	var i: I64 = 0
+	for i < lines.Len() {
+		os.WriteStdout(lines[i])
+		i += 1
+	}
+}
+
+fun RunDoctor() -> I64 {
+	let hostOs = os.HostOs()
+	let hostArch = os.HostArch()
+	let tempDir = os.TempDir()
+	let linHomeStatus = match os.LookupEnv("LIN_HOME") {
+		.Some(v) => if v.Len() > 0 { "set" } else { "empty" }
+		.None => "unset"
+	}
+	let tempOk = fs.Exists(tempDir) && fs.IsDir(tempDir)
+	let noColorStatus = match os.LookupEnv("NO_COLOR") {
+		.Some(v) => if v.Len() > 0 { "enabled" } else { "unset" }
+		.None => "unset"
+	}
+
+	os.WriteStdout("╭─ create-lin doctor ───────────────────────────────────────╮\n")
+	os.WriteStdout("│ version   : create-lin " + VERSION + "\n")
+	os.WriteStdout("│ host      : " + hostOs + "/" + hostArch + "\n")
+	os.WriteStdout("│ LIN_HOME  : " + linHomeStatus + "\n")
+	os.WriteStdout("│ temp dir  : " + (if tempOk { "ok" } else { "missing" }) + "\n")
+	os.WriteStdout("│ NO_COLOR  : " + noColorStatus + "\n")
+	os.WriteStdout("│ mode      : offline .rodata templates (zero network)\n")
+	os.WriteStdout("╰───────────────────────────────────────────────────────────╯\n")
+	if tempOk {
+		0
+	} else {
+		1
+	}
+}
+
+fun ParseFlagValue(args: List[String], idx: I64, prefix: String) -> struct(Bool, String, I64) ! ScaffoldError {
+	let a = args[idx]
+	let eqPrefix = prefix + "="
+	if a.StartsWith(eqPrefix) {
+		return .Ok(.(true, a.Slice(eqPrefix.Len(), a.Len()), idx))
+	}
+	if a == prefix {
+		if idx + 1 >= args.Len() {
+			return .Err(ScaffoldError.InvalidConfig("missing value for flag " + prefix))
+		}
+		return .Ok(.(true, args[idx + 1], idx + 1))
+	}
+	.Ok(.(false, "", idx))
+}
+
+fun ParseNewArgs(args: List[String]) -> ScaffoldOptions ! ScaffoldError {
+	if args.Len() == 0 {
+		return .Err(ScaffoldError.InvalidConfig("missing project <name>; run 'create-lin --help' for usage"))
+	}
+	var name = ""
+	var preset: Preset = .Api
+	var db: DbBackend = .Memory
+	var targetDir = ""
+	var force = false
+
+	var i: I64 = 0
+	for i < args.Len() {
+		let a = args[i]
+		if a == "--force" || a == "-f" {
+			force = true
+			i += 1
+			continue
+		}
+		let pRes = try ParseFlagValue(args, i, "--preset")
+		if pRes.0 {
+			preset = try ParsePreset(pRes.1)
+			i = pRes.2 + 1
+			continue
+		}
+		let dRes = try ParseFlagValue(args, i, "--db")
+		if dRes.0 {
+			db = try ParseDbBackend(dRes.1)
+			i = dRes.2 + 1
+			continue
+		}
+		let dirRes = try ParseFlagValue(args, i, "--dir")
+		if dirRes.0 {
+			targetDir = dirRes.1
+			i = dirRes.2 + 1
+			continue
+		}
+		if a.StartsWith("-") {
+			return .Err(ScaffoldError.InvalidConfig("unknown flag: " + a))
+		}
+		if name.Len() > 0 {
+			return .Err(ScaffoldError.InvalidConfig("unexpected positional argument: " + a))
+		}
+		name = a
+		i += 1
+	}
+
+	if name.Len() == 0 {
+		return .Err(ScaffoldError.InvalidConfig("missing project <name>"))
+	}
+	try ValidateProjectName(name)
+	let resolvedDir = if targetDir.Len() == 0 { name } else { targetDir }
+	try ValidateTargetDir(resolvedDir)
+
+	.Ok(ScaffoldOptions{
+		name: name
+		preset: preset
+		db: db
+		targetDir: resolvedDir
+		force: force
+	})
+}
+
+fun RunNew(rest: List[String]) -> I64 {
+	let opts = match ParseNewArgs(rest) {
+		.Ok(o) => o
+		.Err(e) => {
+			os.WriteStderr("error: " + e.ToString() + "\n")
+			return 1
+		}
+	}
+	let written = match WriteProject(opts) {
+		.Ok(list) => list
+		.Err(e) => {
+			os.WriteStderr("error: " + e.ToString() + "\n")
+			return 1
+		}
+	}
+	os.WriteStdout("Created " + opts.name + " (" + FormatPreset(opts.preset) + ", db=" + FormatDbBackend(opts.db) + ") in " + opts.targetDir + "\n")
+	var i: I64 = 0
+	for i < written.Len() {
+		os.WriteStdout("  + " + written[i] + "\n")
+		i += 1
+	}
+	os.WriteStdout("\nNext steps:\n")
+	os.WriteStdout("  cd " + opts.targetDir + "\n")
+	os.WriteStdout("  cp .env.example .env\n")
+	os.WriteStdout("  lin fetch . && lin test --no-cache -v .\n")
+	0
+}
+
+pub fun Main() {
+	let args = os.Args()
+	if args.Len() <= 1 {
+		PrintUsage()
+		os.Exit(1)
+	}
+	let cmd = args[1]
+	if cmd == "--help" || cmd == "-h" || cmd == "help" {
+		PrintUsage()
+		return
+	}
+	if cmd == "--version" || cmd == "-V" || cmd == "version" {
+		os.WriteStdout("create-lin " + VERSION + "\n")
+		return
+	}
+	if cmd == "presets" {
+		PrintPresets()
+		return
+	}
+	if cmd == "doctor" {
+		let code = RunDoctor()
+		if code != 0 {
+			os.Exit(code)
+		}
+		return
+	}
+	if cmd == "new" {
+		let rest = List[String].WithCapacity(args.Len() - 2)
+		var i: I64 = 2
+		for i < args.Len() {
+			rest.Push(args[i])
+			i += 1
+		}
+		let code = RunNew(rest)
+		if code != 0 {
+			os.Exit(code)
+		}
+		return
+	}
+	os.WriteStderr("error: unknown command '" + cmd + "'\n")
+	PrintUsage()
+	os.Exit(1)
+}

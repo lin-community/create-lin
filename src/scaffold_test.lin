@@ -1,0 +1,407 @@
+//! Unit, snapshot, security, adversarial, and concurrency tests for `create-lin`.
+
+@file:When(BuildTarget.IS_TEST)
+
+import std.fs
+import std.path
+import std.strings
+import std.testing
+
+fun ForbiddenUsers() -> String {
+	"/Use" + "rs/"
+}
+
+fun ForbiddenHome() -> String {
+	"/ho" + "me/"
+}
+
+fun ForbiddenLegacyRepo() -> String {
+	"mogu" + "d/lin"
+}
+
+fun HasUtf8Bom(s: String) -> Bool {
+	s.Len() >= 3 && s.ByteAt(0) == 0xEFu8 && s.ByteAt(1) == 0xBBu8 && s.ByteAt(2) == 0xBFu8
+}
+
+fun HasCrlf(s: String) -> Bool {
+	var i: I64 = 0
+	for i + 1 < s.Len() {
+		if s.ByteAt(i) == b'\r' && s.ByteAt(i + 1) == b'\n' { return true }
+		i += 1
+	}
+	false
+}
+
+fun FindFile(files: List[GeneratedFile], relPath: String) -> ?GeneratedFile {
+	var i: I64 = 0
+	for i < files.Len() {
+		if files[i].relPath == relPath { return .Some(files[i]) }
+		i += 1
+	}
+	.None
+}
+
+@Test
+fun ConcurrentRenderMatrixIsRaceFree(t: ^testing.Test) {
+	let presets: List[Preset] = [.Api, .Crud, .Fullstack, .Desktop]
+	let dbs: List[DbBackend] = [.Memory, .Mysql, .Postgres]
+	let handles: List[Task[Bool]] = []
+
+	var w: I64 = 0
+	for w < 4 {
+		let workerPreset = presets[w]
+		let h = spawn {
+			var ok = true
+			var iter: I64 = 0
+			for iter < 200 {
+				let db = dbs[iter % 3]
+				let name = "svc-" + iter.ToString()
+				let res = RenderProjectFiles(ScaffoldOptions{ name: name; preset: workerPreset; db: db })
+				match res {
+					.Ok(files) => {
+						if files.Len() < 9 {
+							ok = false
+						}
+					}
+					.Err(_) => {
+						ok = false
+					}
+				}
+				iter += 1
+			}
+			ok
+		}
+		handles.Push(h)
+		w += 1
+	}
+
+	var i: I64 = 0
+	for i < handles.Len() {
+		t.Assert(handles[i].Join())
+		i += 1
+	}
+}
+
+@Test
+fun ValidateProjectNameAcceptsAndRejectsProperly(t: ^testing.Test) {
+	let validNames: List[String] = ["a", "0", "my-app", "my_app_123", "create-lin-demo-01", "a123456789012345678901234567890123456789012345678901234567890123"]
+	var i: I64 = 0
+	for i < validNames.Len() {
+		match ValidateProjectName(validNames[i]) {
+			.Ok(_) => {}
+			.Err(e) => t.Fail("expected valid name '" + validNames[i] + "', got " + e.ToString())
+		}
+		i += 1
+	}
+
+	let invalidNames: List[String] = ["", "-leading", "_leading", "UpperCase", "has space", "has.dot", "../escape", "a/b", "a\\b", "bad\0name", "a1234567890123456789012345678901234567890123456789012345678901234"]
+	i = 0
+	for i < invalidNames.Len() {
+		match ValidateProjectName(invalidNames[i]) {
+			.Ok(_) => t.Fail("expected invalid name to be rejected: '" + invalidNames[i] + "'")
+			.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidName)
+		}
+		i += 1
+	}
+}
+
+@Test
+fun PathTraversalChecksRejectUnsafeInputs(t: ^testing.Test) {
+	let badTargets: List[String] = ["", "../outside", "a/../../outside", "..", "a\\b", "bad\0dir", "line\nbreak"]
+	var i: I64 = 0
+	for i < badTargets.Len() {
+		match ValidateTargetDir(badTargets[i]) {
+			.Ok(_) => t.Fail("expected bad targetDir rejected: '" + badTargets[i] + "'")
+			.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidPath)
+		}
+		i += 1
+	}
+
+	let badRels: List[String] = ["", "/etc/passwd", "trailing/", "a/../b", "a/./b", "a//b", "C:/win", "a\\b", "a\0b"]
+	i = 0
+	for i < badRels.Len() {
+		match ValidateRelativePath(badRels[i]) {
+			.Ok(_) => t.Fail("expected bad relPath rejected: '" + badRels[i] + "'")
+			.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidPath)
+		}
+		i += 1
+	}
+
+	match ValidateRelativePath("src/app.lin") {
+		.Ok(_) => {}
+		.Err(e) => t.Fail("expected valid relPath, got " + e.ToString())
+	}
+}
+
+@Test
+fun MatrixFourByThreeSnapshotsAndHygiene(t: ^testing.Test) {
+	let presets: List[Preset] = [.Api, .Crud, .Fullstack, .Desktop]
+	let dbs: List[DbBackend] = [.Memory, .Mysql, .Postgres]
+	let badUsers = ForbiddenUsers()
+	let badHome = ForbiddenHome()
+	let badLegacy = ForbiddenLegacyRepo()
+
+	var pi: I64 = 0
+	for pi < presets.Len() {
+		var di: I64 = 0
+		for di < dbs.Len() {
+			let p = presets[pi]
+			let db = dbs[di]
+			let name = "demo-" + FormatPreset(p) + "-" + FormatDbBackend(db)
+			let files = match RenderProjectFiles(ScaffoldOptions{ name: name; preset: p; db: db }) {
+				.Ok(list) => list
+				.Err(e) => {
+					t.Fail("RenderProjectFiles failed: " + e.ToString())
+					return
+				}
+			}
+
+			let expectedMinCount: I64 = match p {
+				.Api => 9
+				.Crud => 13
+				.Fullstack => 20
+				.Desktop => 18
+			}
+			t.Equal(files.Len(), expectedMinCount)
+
+			var fi: I64 = 0
+			for fi < files.Len() {
+				let f = files[fi]
+				t.Assert(!HasUtf8Bom(f.content), "UTF-8 BOM in " + f.relPath)
+				t.Assert(!HasCrlf(f.content), "CRLF in " + f.relPath)
+				t.Assert(!f.content.Contains(badUsers), "forbidden users path in " + f.relPath)
+				t.Assert(!f.content.Contains(badHome), "forbidden home path in " + f.relPath)
+				t.Assert(!f.content.Contains(badLegacy), "forbidden legacy repo in " + f.relPath)
+				t.Assert(!f.content.Contains("pa" + "th ="), "forbidden path dep in " + f.relPath)
+				t.Assert(!f.content.Contains("sprou" + "t"), "stale legacy package name in " + f.relPath)
+				t.Assert(!f.content.Contains("Sprou" + "t"), "stale legacy symbol name in " + f.relPath)
+				fi += 1
+			}
+
+			let toml = t.AssertSome(FindFile(files, "lin.toml"))
+			t.Assert(toml.content.Contains("name = \"" + name + "\""))
+			t.Assert(toml.content.Contains("lin = \">=0.20.0\""))
+			t.Assert(toml.content.Contains("entry = \"src\""))
+			t.Assert(!toml.content.Contains("[[bin]]"))
+			t.Assert(!toml.content.Contains("pure ="))
+
+			let envFile = t.AssertSome(FindFile(files, ".env.example"))
+			t.Assert(envFile.content.Contains("JWT_SECRET=<"))
+
+			let ci = t.AssertSome(FindFile(files, ".github/workflows/ci.yml"))
+			t.Assert(ci.content.Contains("[ubuntu-latest, windows-latest]"))
+			t.Assert(ci.content.Contains("LIN_VERSION: \"0.20.2\""))
+			t.Assert(ci.content.Contains("lin test --no-cache -v ."))
+			t.Assert(ci.content.Contains("lin test --no-cache --race -v ."))
+
+			match p {
+				.Api => {
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
+					let app = t.AssertSome(FindFile(files, "src/app.lin"))
+					t.Assert(app.content.Contains("import web_kit"))
+					t.Assert(app.content.Contains("web_kit.App"))
+					t.Assert(app.content.Contains("web_kit.AppErrorKind"))
+					t.Assert(app.content.Contains("web_kit.RouteHandler"))
+					t.Assert(app.content.Contains("web_kit.RouteModule"))
+					t.Assert(app.content.Contains("trustProxyHeaders: false"))
+					t.Assert(app.content.Contains("/healthz"))
+					t.Assert(app.content.Contains("os.Env(\"JWT_SECRET\")"))
+					let appTest = t.AssertSome(FindFile(files, "src/app_test.lin"))
+					t.Assert(appTest.content.Contains("web_kit.TestClient"))
+					t.Assert(appTest.content.Contains("/openapi.json"))
+					t.Assert(appTest.content.Contains("/docs"))
+				}
+				.Crud => {
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
+					let sql = t.AssertSome(FindFile(files, "sql/001_init.sql"))
+					let repo = t.AssertSome(FindFile(files, "src/item_repo.lin"))
+					t.Assert(repo.content.Contains("WithTx"))
+					t.Assert(toml.content.Contains("sql_builder ="))
+					match db {
+						.Memory => t.Assert(sql.content.Contains("MockDriver"))
+						.Mysql => {
+							t.Assert(sql.content.Contains("AUTO_INCREMENT"))
+							t.Assert(toml.content.Contains("lin-community/mysql"))
+						}
+						.Postgres => {
+							t.Assert(sql.content.Contains("BIGSERIAL"))
+							t.Assert(toml.content.Contains("lin-community/postgres"))
+						}
+					}
+				}
+				.Fullstack => {
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
+					let app = t.AssertSome(FindFile(files, "src/app.lin"))
+					t.Assert(app.content.Contains("MountStaticSpa"))
+					t.Assert(app.content.Contains("web_kit.App"))
+					t.Assert(app.content.Contains("trustProxyHeaders: false"))
+					let css = t.AssertSome(FindFile(files, "frontend/src/theme.css"))
+					t.Assert(css.content.Contains("#0EA5E9"))
+					t.Assert(css.content.Contains("#06B6D4"))
+					t.Assert(css.content.Contains("#0B1220"))
+					t.Assert(css.content.Contains("#F8FAFC"))
+					let vue = t.AssertSome(FindFile(files, "frontend/src/App.vue"))
+					t.Assert(vue.content.Contains("toggleTheme"))
+					t.Assert(vue.content.Contains("web-kit"))
+				}
+				.Desktop => {
+					t.Assert(toml.content.Contains("grove_webview = { pkg = \"lin-community/grove-webview\""))
+					let app = t.AssertSome(FindFile(files, "src/app.lin"))
+					t.Assert(app.content.Contains("grove.desktop"))
+					let bridge = t.AssertSome(FindFile(files, "frontend/src/bridge.ts"))
+					t.Assert(bridge.content.Contains("window.__lin"))
+					let bridgeMd = t.AssertSome(FindFile(files, "frontend/BRIDGE.md"))
+					t.Assert(bridgeMd.content.Contains("React"))
+					let css = t.AssertSome(FindFile(files, "frontend/src/theme.css"))
+					t.Assert(css.content.Contains("#0EA5E9"))
+				}
+			}
+
+			di += 1
+		}
+		pi += 1
+	}
+}
+
+@Test
+fun WriteProjectEnforcesNonEmptyDirAndForceOverwrite(t: ^testing.Test) {
+	let root = t.TempDir()
+	let target = path.Path.New(root).Join("my-service").AsString()
+	_ = fs.RemoveAll(target)
+	defer {
+		_ = fs.RemoveAll(target)
+	}
+
+	let opts = ScaffoldOptions{
+		name: "my-service"
+		preset: .Api
+		db: .Memory
+		targetDir: target
+		force: false
+	}
+
+	let written = match WriteProject(opts) {
+		.Ok(list) => list
+		.Err(e) => {
+			t.Fail("initial WriteProject failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(written.Len(), 9)
+	t.Assert(fs.Exists(path.Path.New(target).Join("lin.toml").AsString()))
+	t.Assert(fs.Exists(path.Path.New(target).Join("src/app.lin").AsString()))
+
+	// Writing again without --force must fail closed with DirNotEmpty.
+	match WriteProject(opts) {
+		.Ok(_) => t.Fail("expected DirNotEmpty without --force")
+		.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.DirNotEmpty)
+	}
+
+	// Writing again with --force succeeds cleanly.
+	let forcedOpts = ScaffoldOptions{
+		name: "my-service"
+		preset: .Crud
+		db: .Postgres
+		targetDir: target
+		force: true
+	}
+	let forcedWritten = match WriteProject(forcedOpts) {
+		.Ok(list) => list
+		.Err(e) => {
+			t.Fail("forced WriteProject failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(forcedWritten.Len(), 13)
+	let sqlPath = path.Path.New(target).Join("sql/001_init.sql").AsString()
+	let sqlText = match fs.ReadText(sqlPath) {
+		.Ok(s) => s
+		.Err(e) => {
+			t.Fail("ReadText failed: " + e.ToString())
+			return
+		}
+	}
+	t.Assert(sqlText.Contains("BIGSERIAL"))
+}
+
+@Test
+fun WriteProjectRejectsExistingRegularFile(t: ^testing.Test) {
+	let root = t.TempDir()
+	let fileTarget = path.Path.New(root).Join("blocker").AsString()
+	_ = fs.RemoveAll(fileTarget)
+	defer {
+		_ = fs.RemoveAll(fileTarget)
+	}
+	match fs.WriteText(fileTarget, "occupied") {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("setup WriteText failed: " + e.ToString())
+			return
+		}
+	}
+	match WriteProject(ScaffoldOptions{
+		name: "blocker"
+		preset: .Api
+		targetDir: fileTarget
+		force: true
+	}) {
+		.Ok(_) => t.Fail("expected InvalidPath when target is a regular file")
+		.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidPath)
+	}
+}
+
+@Test
+fun ParseCliFlagsAndHelpers(t: ^testing.Test) {
+	let p = match ParsePreset("FullStack") {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail("ParsePreset failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(p, Preset.Fullstack)
+
+	match ParsePreset("unknown") {
+		.Ok(_) => t.Fail("expected InvalidConfig for unknown preset")
+		.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidConfig)
+	}
+
+	let d = match ParseDbBackend("POSTGRES") {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail("ParseDbBackend failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(d, DbBackend.Postgres)
+
+	match ParseDbBackend("oracle") {
+		.Ok(_) => t.Fail("expected InvalidConfig for unknown db backend")
+		.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidConfig)
+	}
+
+	let opts = match ParseNewArgs(["demo-app", "--preset=crud", "--db", "mysql", "--dir", "out/demo", "--force"]) {
+		.Ok(o) => o
+		.Err(e) => {
+			t.Fail("ParseNewArgs failed: " + e.ToString())
+			return
+		}
+	}
+	t.Equal(opts.name, "demo-app")
+	t.Equal(opts.preset, Preset.Crud)
+	t.Equal(opts.db, DbBackend.Mysql)
+	t.Equal(opts.targetDir, "out/demo")
+	t.Assert(opts.force)
+
+	match ParseNewArgs(["demo-app", "--preset"]) {
+		.Ok(_) => t.Fail("expected missing flag value error")
+		.Err(e) => t.Equal(e.kind, ScaffoldErrorKind.InvalidConfig)
+	}
+
+	t.Equal(ProjectTitle("my_demo-app"), "My Demo App")
+	t.Equal(ProjectTitle(""), "Lin App")
+	t.Equal(ProjectIdent("my-demo-app"), "my_demo_app")
+}

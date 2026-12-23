@@ -1,0 +1,79 @@
+//! Benchmarks for `create-lin` template rendering, validation, and disk scaffolding.
+
+@file:When(BuildTarget.IS_TEST)
+
+import std.fs
+import std.os
+import std.path
+import std.testing
+
+@Bench
+fun BenchRenderApiPreset(b: ^testing.Bench) {
+	let names: List[String] = ["alpha-api", "beta-svc", "gamma-web", "delta-node"]
+	let idx = box 0
+	b.Iter(() => {
+		let i = *idx
+		*idx = i + 1
+		let opts = ScaffoldOptions{ name: names[i & 3]; preset: .Api; db: .Memory }
+		match RenderProjectFiles(opts) {
+			.Ok(files) => b.Keep(files.Len())
+			.Err(_) => b.Keep(0)
+		}
+	})
+}
+
+@Bench
+fun BenchRenderCrudPreset(b: ^testing.Bench) {
+	let dbs: List[DbBackend] = [.Memory, .Mysql, .Postgres]
+	let idx = box 0
+	b.Iter(() => {
+		let i = *idx
+		*idx = i + 1
+		let opts = ScaffoldOptions{ name: "orders-service"; preset: .Crud; db: dbs[i % 3] }
+		match RenderProjectFiles(opts) {
+			.Ok(files) => b.Keep(files.Len())
+			.Err(_) => b.Keep(0)
+		}
+	})
+}
+
+@Bench
+fun BenchScaffoldToTempDir(b: ^testing.Bench) {
+	let base = path.Path.New(os.TempDir()).Join("create_lin_bench_scaffold").AsString()
+	_ = fs.RemoveAll(base)
+	defer {
+		_ = fs.RemoveAll(base)
+	}
+	let opts = ScaffoldOptions{
+		name: "bench-app"
+		preset: .Api
+		db: .Memory
+		targetDir: base
+		force: true
+	}
+	b.Iter(() => {
+		match WriteProject(opts) {
+			.Ok(list) => b.Keep(list.Len())
+			.Err(_) => b.Keep(0)
+		}
+	})
+}
+
+@Bench
+fun BenchValidateProjectName1k(b: ^testing.Bench) {
+	let samples: List[String] = ["alpha-service", "beta_worker_01", "gamma2026", "delta-api-v2", "InvalidName", "../escape", "-leading", "valid-pkg-name"]
+	b.Iter(() => {
+		var okCount: I64 = 0
+		var i: I64 = 0
+		for i < 1000 {
+			match ValidateProjectName(samples[i & 7]) {
+				.Ok(_) => {
+					okCount += 1
+				}
+				.Err(_) => {}
+			}
+			i += 1
+		}
+		b.Keep(okCount)
+	})
+}

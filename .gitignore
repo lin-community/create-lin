@@ -1,0 +1,7 @@
+# Lin build artifacts and cache
+.lin/
+*.o
+*.a
+*.exe
+*.out
+.DS_Store
