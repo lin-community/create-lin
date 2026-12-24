@@ -61,7 +61,10 @@ fun BenchScaffoldToTempDir(b: ^testing.Bench) {
 
 @Bench
 fun BenchValidateProjectName1k(b: ^testing.Bench) {
-	let samples: List[String] = ["alpha-service", "beta_worker_01", "gamma2026", "delta-api-v2", "InvalidName", "../escape", "-leading", "valid-pkg-name"]
+	let samples: List[String] = [
+		"alpha-service", "beta_worker_01", "gamma2026", "delta-api-v2", "InvalidName", "../escape",
+		"-leading", "valid-pkg-name"
+	]
 	b.Iter(() => {
 		var okCount: I64 = 0
 		var i: I64 = 0

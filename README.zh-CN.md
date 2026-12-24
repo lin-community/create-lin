@@ -17,7 +17,7 @@ lin build .
 lin run . -- presets
 ```
 
-> `0.3.3` 将脚手架模板默认依赖下限对齐至 `grove >=0.6.0`、`grove-webview >=0.4.1`、`web-kit >=0.2.2`、`db >=0.1.3` 与 `orm >=0.1.3`。`0.3.2` 保留 CLI 参数 `--preset desktop`，将生成的桌面模板从 `grove.desktop` / `DesktopApp` 迁至 `grove.webview` / `WebViewApp`（`grove >=0.4.3`、`grove-webview >=0.3.0`）。`0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
+> `0.3.4` 将生成 CI 模板与 `RECOMMENDED_LIN_VERSION` 升至 `Lin 0.21.1`（包自身保持 `lin = ">=0.21.0"`），将 `grove` 模板下限升至 `>=0.6.1`，全量对齐 6 个预设的 `0.21.1 lin fmt --check` 排版规则，并在 `examples/basic.lin` 恢复 `import create_lin`。`0.3.3` 将脚手架模板默认依赖下限对齐至 `grove >=0.6.0`、`grove-webview >=0.4.1`、`web-kit >=0.2.2`、`db >=0.1.3` 与 `orm >=0.1.3`。`0.3.2` 保留 CLI 参数 `--preset desktop`，将生成的桌面模板从 `grove.desktop` / `DesktopApp` 迁至 `grove.webview` / `WebViewApp`（`grove >=0.4.3`、`grove-webview >=0.3.0`）。`0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
 
 ## CLI 命令
 

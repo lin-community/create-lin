@@ -3,13 +3,12 @@
 //! Check from the package root:
 //!   lin check --deny-warnings examples/basic.lin
 
-// WORKAROUND(lin): `import create_lin` fails with PKG009 for hyphenated package names in Lin 0.21.0; use `import src`.
-import src
+import create_lin
 import std.os
 
 pub fun Main() -> I64 {
 	let name = "hello-api"
-	match src.ValidateProjectName(name) {
+	match create_lin.ValidateProjectName(name) {
 		.Ok(_) => {}
 		.Err(e) => {
 			os.WriteStderr("invalid name: " + e.ToString() + "\n")
@@ -17,8 +16,8 @@ pub fun Main() -> I64 {
 		}
 	}
 
-	let opts = src.ScaffoldOptions{ name: name; preset: .Api; db: .Memory }
-	let files = match src.RenderProjectFiles(opts) {
+	let opts = create_lin.ScaffoldOptions{ name: name; preset: .Api; db: .Memory }
+	let files = match create_lin.RenderProjectFiles(opts) {
 		.Ok(list) => list
 		.Err(e) => {
 			os.WriteStderr("render failed: " + e.ToString() + "\n")
@@ -27,7 +26,7 @@ pub fun Main() -> I64 {
 	}
 	os.WriteStdout("Rendered " + files.Len().ToString() + " files for " + name + "\n")
 
-	let report = src.CollectDoctorReport()
-	os.WriteStdout(src.FormatDoctorReport(report))
-	src.DoctorExitCode(report)
+	let report = create_lin.CollectDoctorReport()
+	os.WriteStdout(create_lin.FormatDoctorReport(report))
+	create_lin.DoctorExitCode(report)
 }

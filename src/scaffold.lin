@@ -6,7 +6,7 @@ import std.path
 import std.strings
 
 /// Version constant kept in sync with `lin.toml`.
-pub const VERSION: String = "0.3.3"
+pub const VERSION: String = "0.3.4"
 
 const MAX_PROJECT_NAME_LEN: I64 = 64
 const MAX_PATH_LEN: I64 = 512
@@ -153,12 +153,24 @@ pub fun FormatPreset(p: Preset) -> String {
 /// Parses a CLI preset string (`api`, `crud`, `fullstack`, `desktop`, `tui`, `mcp`).
 pub fun ParsePreset(raw: String) -> Preset ! ScaffoldError {
 	let s = raw.Trim().ToAsciiLower()
-	if s == "api" { return .Ok(.Api) }
-	if s == "crud" { return .Ok(.Crud) }
-	if s == "fullstack" { return .Ok(.Fullstack) }
-	if s == "desktop" { return .Ok(.Desktop) }
-	if s == "tui" { return .Ok(.Tui) }
-	if s == "mcp" { return .Ok(.Mcp) }
+	if s == "api" {
+		return .Ok(.Api)
+	}
+	if s == "crud" {
+		return .Ok(.Crud)
+	}
+	if s == "fullstack" {
+		return .Ok(.Fullstack)
+	}
+	if s == "desktop" {
+		return .Ok(.Desktop)
+	}
+	if s == "tui" {
+		return .Ok(.Tui)
+	}
+	if s == "mcp" {
+		return .Ok(.Mcp)
+	}
 	.Err(ScaffoldError.InvalidConfig("unknown preset '" + raw + "' (expected api, crud, fullstack, desktop, tui, or mcp)"))
 }
 
@@ -174,16 +186,24 @@ pub fun FormatDbBackend(db: DbBackend) -> String {
 /// Parses a CLI database backend string (`memory`, `mysql`, `postgres`).
 pub fun ParseDbBackend(raw: String) -> DbBackend ! ScaffoldError {
 	let s = raw.Trim().ToAsciiLower()
-	if s == "memory" { return .Ok(.Memory) }
-	if s == "mysql" { return .Ok(.Mysql) }
-	if s == "postgres" { return .Ok(.Postgres) }
+	if s == "memory" {
+		return .Ok(.Memory)
+	}
+	if s == "mysql" {
+		return .Ok(.Mysql)
+	}
+	if s == "postgres" {
+		return .Ok(.Postgres)
+	}
 	.Err(ScaffoldError.InvalidConfig("unknown db backend '" + raw + "' (expected memory, mysql, or postgres)"))
 }
 
 /// Converts a validated project name into a Title/Display identifier.
 pub fun ProjectTitle(name: String) -> String {
 	let n = name.Len()
-	if n == 0 { return "Lin App" }
+	if n == 0 {
+		return "Lin App"
+	}
 	let sb = StringBuilder.WithCapacity(n)
 	var upperNext = true
 	var i: I64 = 0
@@ -223,14 +243,16 @@ pub fun ProjectIdent(name: String) -> String {
 
 @NoGC
 fun IsLowerAlphaNum(b: U8) -> Bool {
-	b >= b'a' && b <= b'z' || b >= b'0' && b <= b'9'
+	(b >= b'a' && b <= b'z') || (b >= b'0' && b <= b'9')
 }
 
 fun ContainsPathSeparator(s: String) -> Bool {
 	var i: I64 = 0
 	for i < s.Len() {
 		let b = s.ByteAt(i)
-		if b == b'/' || b == b'\\' { return true }
+		if b == b'/' || b == b'\\' {
+			return true
+		}
 		i += 1
 	}
 	false
@@ -273,7 +295,9 @@ fun HasControlOrBackslash(s: String) -> Bool {
 	var i: I64 = 0
 	for i < n {
 		let b = s.ByteAt(i)
-		if b == 0u8 || b == b'\\' || b < 0x20u8 || b == 0x7Fu8 { return true }
+		if b == 0u8 || b == b'\\' || b < 0x20u8 || b == 0x7Fu8 {
+			return true
+		}
 		i += 1
 	}
 	false
@@ -383,7 +407,11 @@ fun FormatIoErr(op: String, pathStr: String, e: io.IoError) -> ScaffoldError {
 /// and contains entries while `opts.force == false`.
 pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError {
 	try ValidateProjectName(opts.name)
-	let outDirRaw = if opts.targetDir.Len() == 0 { opts.name } else { opts.targetDir }
+	let outDirRaw = if opts.targetDir.Len() == 0 {
+		opts.name
+	} else {
+		opts.targetDir
+	}
 	try ValidateTargetDir(outDirRaw)
 	let files = try RenderProjectFiles(opts)
 

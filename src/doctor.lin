@@ -10,7 +10,7 @@ import std.strings
 pub const MIN_LIN_VERSION: String = "0.21.0"
 
 /// Recommended Lin toolchain version verified for `create-lin`.
-pub const RECOMMENDED_LIN_VERSION: String = "0.21.0"
+pub const RECOMMENDED_LIN_VERSION: String = "0.21.1"
 
 /// Outcome of probing a `lin` executable via argv `["--version"]` (zero shell interpolation).
 pub struct LinProbeResult {
@@ -41,7 +41,9 @@ fun IsAsciiDigit(b: U8) -> Bool {
 
 fun ParseUIntAt(s: String, start: I64) -> ?struct(I64, I64) {
 	let n = s.Len()
-	if start >= n || !IsAsciiDigit(s.ByteAt(start)) { return .None }
+	if start >= n || !IsAsciiDigit(s.ByteAt(start)) {
+		return .None
+	}
 	var acc: I64 = 0
 	var i = start
 	for i < n && IsAsciiDigit(s.ByteAt(i)) {
@@ -60,12 +62,16 @@ fun ParseSemverTriple(raw: String) -> ?struct(I64, I64, I64) {
 		.Some(v) => v
 		.None => return .None
 	}
-	if p1.1 >= s.Len() || s.ByteAt(p1.1) != b'.' { return .None }
+	if p1.1 >= s.Len() || s.ByteAt(p1.1) != b'.' {
+		return .None
+	}
 	let p2 = match ParseUIntAt(s, p1.1 + 1) {
 		.Some(v) => v
 		.None => return .None
 	}
-	if p2.1 >= s.Len() || s.ByteAt(p2.1) != b'.' { return .None }
+	if p2.1 >= s.Len() || s.ByteAt(p2.1) != b'.' {
+		return .None
+	}
 	let p3 = match ParseUIntAt(s, p2.1 + 1) {
 		.Some(v) => v
 		.None => return .None
@@ -107,9 +113,15 @@ pub fun CompareSemver(a: String, b: String) -> ?I64 {
 		.Some(v) => v
 		.None => return .None
 	}
-	if ta.0 != tb.0 { return .Some(if ta.0 < tb.0 { -1 } else { 1 }) }
-	if ta.1 != tb.1 { return .Some(if ta.1 < tb.1 { -1 } else { 1 }) }
-	if ta.2 != tb.2 { return .Some(if ta.2 < tb.2 { -1 } else { 1 }) }
+	if ta.0 != tb.0 {
+		return .Some(if ta.0 < tb.0 { -1 } else { 1 })
+	}
+	if ta.1 != tb.1 {
+		return .Some(if ta.1 < tb.1 { -1 } else { 1 })
+	}
+	if ta.2 != tb.2 {
+		return .Some(if ta.2 < tb.2 { -1 } else { 1 })
+	}
 	.Some(0)
 }
 
@@ -117,7 +129,9 @@ pub fun CompareSemver(a: String, b: String) -> ?I64 {
 pub fun ClassifyLinVersion(ver: String) -> String {
 	match CompareSemver(ver, RECOMMENDED_LIN_VERSION) {
 		.Some(cmp) => {
-			if cmp >= 0 { return "ok" }
+			if cmp >= 0 {
+				return "ok"
+			}
 		}
 		.None => return "unknown"
 	}
@@ -137,7 +151,11 @@ pub fun ClassifyLinVersion(ver: String) -> String {
 /// `LIN_HOME/bin/lin`, `PATH` (`lin`), and (when `LIN_HOME` is unset) `<userHome>/.lin/bin/lin`.
 pub fun ResolveLinCandidatesWithHome(linHomeOpt: ?String, userHomeOpt: ?String) -> List[String] {
 	let candidates: List[String] = []
-	let binName = if BuildTarget.OS == .Windows { "lin.exe" } else { "lin" }
+	let binName = if BuildTarget.OS == .Windows {
+		"lin.exe"
+	} else {
+		"lin"
+	}
 	var hasLinHome = false
 	if let .Some(rawHome) = linHomeOpt {
 		let home = rawHome.Trim()
@@ -168,7 +186,11 @@ pub fun ResolveLinCandidatesWithHome(linHomeOpt: ?String, userHomeOpt: ?String) 
 pub fun ResolveLinCandidates(linHomeOpt: ?String) -> List[String] {
 	let userHomeOpt = if BuildTarget.OS == .Windows {
 		match os.LookupEnv("USERPROFILE") {
-			.Some(v) => if v.Trim().Len() > 0 { .Some(v) } else { os.LookupEnv("HOME") }
+			.Some(v) => if v.Trim().Len() > 0 {
+				.Some(v)
+			} else {
+				os.LookupEnv("HOME")
+			}
 			.None => os.LookupEnv("HOME")
 		}
 	} else {
@@ -179,16 +201,18 @@ pub fun ResolveLinCandidates(linHomeOpt: ?String) -> List[String] {
 
 /// Returns exit code `0` only when `tempOk`, `lin` is found, and version >= `MIN_LIN_VERSION`.
 pub fun DoctorExitCode(report: DoctorReport) -> I64 {
-	if !report.tempOk { return 1 }
-	if !report.linProbe.found { return 1 }
-	if report.linProbe.version.Len() == 0 { return 1 }
+	if !report.tempOk {
+		return 1
+	}
+	if !report.linProbe.found {
+		return 1
+	}
+	if report.linProbe.version.Len() == 0 {
+		return 1
+	}
 	match CompareSemver(report.linProbe.version, MIN_LIN_VERSION) {
 		.Some(cmp) => {
-			if cmp >= 0 {
-				0
-			} else {
-				1
-			}
+			if cmp >= 0 { 0 } else { 1 }
 		}
 		.None => 1
 	}
@@ -200,7 +224,11 @@ pub fun ProbeLinBinary(program: String) -> LinProbeResult {
 	cmd.Arg("--version")
 	match cmd.Output() {
 		.Ok(out) => {
-			let rawOut = if out.stdout.Trim().Len() > 0 { out.stdout.Trim() } else { out.stderr.Trim() }
+			let rawOut = if out.stdout.Trim().Len() > 0 {
+				out.stdout.Trim()
+			} else {
+				out.stderr.Trim()
+			}
 			if !out.IsSuccess() {
 				return LinProbeResult{
 					found: true
@@ -215,7 +243,11 @@ pub fun ProbeLinBinary(program: String) -> LinProbeResult {
 				.Some(v) => v
 				.None => ""
 			}
-			let status = if ver.Len() > 0 { ClassifyLinVersion(ver) } else { "unknown" }
+			let status = if ver.Len() > 0 {
+				ClassifyLinVersion(ver)
+			} else {
+				"unknown"
+			}
 			LinProbeResult{
 				found: true
 				binary: program
@@ -250,7 +282,9 @@ pub fun ProbeLinFromEnv(linHomeOpt: ?String) -> LinProbeResult {
 	var i: I64 = 0
 	for i < candidates.Len() {
 		let res = ProbeLinBinary(candidates[i])
-		if res.found { return res }
+		if res.found {
+			return res
+		}
 		last = res
 		i += 1
 	}
@@ -297,7 +331,11 @@ pub fun FormatDoctorReport(r: DoctorReport) -> String {
 		sb.Append("│ LIN_HOME    : " + r.linHomeStatus + "\n")
 	}
 	if r.linProbe.found {
-		let display = if r.linProbe.rawOutput.Len() > 0 { r.linProbe.rawOutput } else { r.linProbe.binary }
+		let display = if r.linProbe.rawOutput.Len() > 0 {
+			r.linProbe.rawOutput
+		} else {
+			r.linProbe.binary
+		}
 		sb.Append("│ lin version : " + display + " [" + r.linProbe.versionStatus + "]\n")
 		sb.Append("│ lin binary  : " + r.linProbe.binary + "\n")
 		if r.linProbe.detail.Len() > 0 {
@@ -305,7 +343,8 @@ pub fun FormatDoctorReport(r: DoctorReport) -> String {
 		}
 	} else {
 		sb.Append("│ lin version : not found (" + r.linProbe.detail + ")\n")
-		sb.Append("│ hint        : install Lin >=" + MIN_LIN_VERSION + " (recommended " + RECOMMENDED_LIN_VERSION + ") or set LIN_HOME\n")
+		sb.Append("│ hint        : install Lin >=" + MIN_LIN_VERSION + " (recommended " +
+			RECOMMENDED_LIN_VERSION + ") or set LIN_HOME\n")
 	}
 	sb.Append("│ recommended : >=" + MIN_LIN_VERSION + " (verified " + RECOMMENDED_LIN_VERSION + ")\n")
 	sb.Append("│ temp dir    : " + (if r.tempOk { "ok" } else { "missing" }) + "\n")
