@@ -17,7 +17,7 @@ lin build .
 lin run . -- presets
 ```
 
-> Release `0.3.0` adds `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation on `Lin 0.21.0`.
+> Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation on `Lin 0.21.0`.
 
 ## CLI Usage
 
@@ -28,16 +28,16 @@ create-lin doctor
 create-lin --version | --help
 ```
 
-`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, reports the recommended minimum Lin version (`>=0.21.0`, verified `0.21.0`), and degrades gracefully with structured diagnostics when `lin` is absent from `PATH`.
+`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, falls back to `~/.lin/bin/lin` (`%USERPROFILE%\.lin\bin\lin.exe` on Windows) when `LIN_HOME` is unset and `PATH` misses, reports the recommended minimum Lin version (`>=0.21.0`, verified `0.21.0`), degrades gracefully with structured diagnostics when `lin` is absent, and exits with status `1` when `lin` is missing, outdated (`< 0.21.0`), or temp storage is unavailable.
 
 ### Presets
 
 | Preset | Stack | Notes |
 |---|---|---|
-| `api` | `web-kit` (`web_kit`) + `grove` (`>=0.3.2`) | `/healthz`, `/openapi.json`, `/docs`, `RouteModule`/`RouteHandler`, `trustProxyHeaders: false`, zero-port `TestClient` tests, 2-OS `ci.yml`, `.env.example` |
+| `api` | `web-kit` (`>=0.2.0`) + `grove` (`>=0.4.2`) | `/healthz`, `/openapi.json`, `/docs`, `RouteModule`/`RouteHandler`, `trustProxyHeaders: false`, zero-port `TestClient` tests, 2-OS `ci.yml`, `.env.example` |
 | `crud` | `api` + `db` + `orm` | `WithTx` sample repo, `sql/001_init.sql` & `sql/items.sql` switched by `--db memory\|mysql\|postgres` |
 | `fullstack` | `crud` + `StaticSpa` | Minimal Vue 3 + TS + Vite shell using Lin Cyan Editorial tokens (`#0EA5E9` / `#06B6D4`) |
-| `desktop` | `grove.desktop` + `grove-webview` | Framework-agnostic `window.__lin.invoke(cmd, args)` bridge, Vue 3 + TS + Vite shell, React 10-line note |
+| `desktop` | `grove.desktop` (`>=0.4.2`) + `grove-webview` (`>=0.2.0`) | Framework-agnostic `window.__lin.invoke(cmd, args)` bridge, Vue 3 + TS + Vite shell, React 10-line note |
 | `tui` | `tui` (`>=0.1.0`) | Elm `Model`/`Msg`/`Update`/`View` skeleton, Lin Cyan Editorial (`#0EA5E9` / `#06B6D4`), `NO_COLOR`, headless `MockTerminal` tests |
 | `mcp` | `mcp` (`>=0.1.0`) + `json-schema` (`json_schema`) | `stdio` JSON-RPC 2.0 server (`mcp.ServeStdio`), schema-guarded `echo` tool, headless handshake tests |
 

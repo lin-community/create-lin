@@ -55,11 +55,11 @@ fun ProbeMissingLinBinaryFailsGracefullyWithoutPanic(t: ^testing.Test) {
 
 @Test
 fun ResolveLinCandidatesAndFormatFoundReport(t: ^testing.Test) {
-	let c1 = ResolveLinCandidates(.None)
+	let c1 = ResolveLinCandidatesWithHome(.None, .None)
 	t.Equal(c1.Len(), 1)
 	t.Equal(c1[0], "lin")
 
-	let c2 = ResolveLinCandidates(.Some("   "))
+	let c2 = ResolveLinCandidatesWithHome(.Some("   "), .None)
 	t.Equal(c2.Len(), 1)
 	t.Equal(c2[0], "lin")
 
@@ -85,6 +85,185 @@ fun ResolveLinCandidatesAndFormatFoundReport(t: ^testing.Test) {
 	t.Assert(text.Contains("[ok]"))
 	t.Assert(text.Contains("/opt/lin"))
 	t.Assert(text.Contains("/opt/lin/bin/lin"))
+}
+
+@Test
+fun ResolveLinCandidatesFallsBackToUserDotLinBin(t: ^testing.Test) {
+	let stamp = time.NowNanos().ToString()
+	let root = path.Path.New(t.TempDir()).Join("doc_fb_" + stamp).AsString()
+	_ = fs.RemoveAll(root)
+	defer {
+		_ = fs.RemoveAll(root)
+	}
+
+	let binName = if BuildTarget.OS == .Windows { "lin.exe" } else { "lin" }
+	let fakeHome = path.Path.New(root).Join("home").AsString()
+	let fakeDotLinBinDir = path.Path.New(fakeHome).Join(".lin").Join("bin").AsString()
+	let fakeFallbackBin = path.Path.New(fakeDotLinBinDir).Join(binName).AsString()
+	match fs.EnsureDir(fakeDotLinBinDir) {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("EnsureDir failed: " + e.ToString())
+			return
+		}
+	}
+	match fs.WriteText(fakeFallbackBin, "stub") {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("WriteText failed: " + e.ToString())
+			return
+		}
+	}
+
+	let cNone = ResolveLinCandidatesWithHome(.None, .Some(fakeHome))
+	t.Equal(cNone.Len(), 2)
+	t.Equal(cNone[0], "lin")
+	t.Equal(cNone[1], fakeFallbackBin)
+
+	let cEmpty = ResolveLinCandidatesWithHome(.Some("   "), .Some(fakeHome))
+	t.Equal(cEmpty.Len(), 2)
+	t.Equal(cEmpty[0], "lin")
+	t.Equal(cEmpty[1], fakeFallbackBin)
+
+	let fakeLinHome = path.Path.New(root).Join("linhome").AsString()
+	let fakeLinHomeBinDir = path.Path.New(fakeLinHome).Join("bin").AsString()
+	let fakeLinHomeBin = path.Path.New(fakeLinHomeBinDir).Join(binName).AsString()
+	match fs.EnsureDir(fakeLinHomeBinDir) {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("EnsureDir (LIN_HOME) failed: " + e.ToString())
+			return
+		}
+	}
+	match fs.WriteText(fakeLinHomeBin, "stub") {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("WriteText (LIN_HOME) failed: " + e.ToString())
+			return
+		}
+	}
+
+	let cSet = ResolveLinCandidatesWithHome(.Some(fakeLinHome), .Some(fakeHome))
+	t.Equal(cSet.Len(), 2)
+	t.Equal(cSet[0], fakeLinHomeBin)
+	t.Equal(cSet[1], "lin")
+}
+
+@Test
+fun DoctorExitCodeEnforcesFoundVersionAndTempDir(t: ^testing.Test) {
+	let missing = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: LinProbeResult{
+			found: false
+			binary: "lin"
+			rawOutput: ""
+			version: ""
+			versionStatus: "not found"
+			detail: "missing"
+		}
+		tempOk: true
+		noColorStatus: "unset"
+	}
+	t.Equal(DoctorExitCode(missing), 1)
+
+	let outdated = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: LinProbeResult{
+			found: true
+			binary: "lin"
+			rawOutput: "lin 0.20.2"
+			version: "0.20.2"
+			versionStatus: "outdated"
+			detail: ""
+		}
+		tempOk: true
+		noColorStatus: "unset"
+	}
+	t.Equal(DoctorExitCode(outdated), 1)
+
+	let badVer = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: LinProbeResult{
+			found: true
+			binary: "lin"
+			rawOutput: "lin dev"
+			version: ""
+			versionStatus: "unknown"
+			detail: ""
+		}
+		tempOk: true
+		noColorStatus: "unset"
+	}
+	t.Equal(DoctorExitCode(badVer), 1)
+
+	let noTemp = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: LinProbeResult{
+			found: true
+			binary: "lin"
+			rawOutput: "lin 0.21.0"
+			version: "0.21.0"
+			versionStatus: "ok"
+			detail: ""
+		}
+		tempOk: false
+		noColorStatus: "unset"
+	}
+	t.Equal(DoctorExitCode(noTemp), 1)
+
+	let okMin = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: LinProbeResult{
+			found: true
+			binary: "lin"
+			rawOutput: "lin 0.21.0"
+			version: "0.21.0"
+			versionStatus: "ok"
+			detail: ""
+		}
+		tempOk: true
+		noColorStatus: "unset"
+	}
+	t.Equal(DoctorExitCode(okMin), 0)
+
+	let okNewer = DoctorReport{
+		createLinVersion: VERSION
+		hostOs: "linux"
+		hostArch: "x86_64"
+		linHomeStatus: "unset"
+		linHomeValue: ""
+		linProbe: LinProbeResult{
+			found: true
+			binary: "lin"
+			rawOutput: "lin 0.22.0"
+			version: "0.22.0"
+			versionStatus: "ok"
+			detail: ""
+		}
+		tempOk: true
+		noColorStatus: "unset"
+	}
+	t.Equal(DoctorExitCode(okNewer), 0)
 }
 
 @Test

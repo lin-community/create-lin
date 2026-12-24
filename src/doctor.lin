@@ -133,13 +133,16 @@ pub fun ClassifyLinVersion(ver: String) -> String {
 	}
 }
 
-/// Builds candidate `lin` executable paths ordered by preference (`LIN_HOME/bin/lin`, then `PATH`).
-pub fun ResolveLinCandidates(linHomeOpt: ?String) -> List[String] {
+/// Builds candidate `lin` executable paths ordered by preference:
+/// `LIN_HOME/bin/lin`, `PATH` (`lin`), and (when `LIN_HOME` is unset) `<userHome>/.lin/bin/lin`.
+pub fun ResolveLinCandidatesWithHome(linHomeOpt: ?String, userHomeOpt: ?String) -> List[String] {
 	let candidates: List[String] = []
+	let binName = if BuildTarget.OS == .Windows { "lin.exe" } else { "lin" }
+	var hasLinHome = false
 	if let .Some(rawHome) = linHomeOpt {
 		let home = rawHome.Trim()
 		if home.Len() > 0 {
-			let binName = if BuildTarget.OS == .Windows { "lin.exe" } else { "lin" }
+			hasLinHome = true
 			let localBin = path.Path.New(home).Join("bin").Join(binName).AsString()
 			if fs.Exists(localBin) {
 				candidates.Push(localBin)
@@ -147,7 +150,48 @@ pub fun ResolveLinCandidates(linHomeOpt: ?String) -> List[String] {
 		}
 	}
 	candidates.Push("lin")
+	if !hasLinHome {
+		if let .Some(rawUserHome) = userHomeOpt {
+			let userHome = rawUserHome.Trim()
+			if userHome.Len() > 0 {
+				let fallbackBin = path.Path.New(userHome).Join(".lin").Join("bin").Join(binName).AsString()
+				if fs.Exists(fallbackBin) {
+					candidates.Push(fallbackBin)
+				}
+			}
+		}
+	}
 	candidates
+}
+
+/// Builds candidate `lin` executable paths using host `HOME` / `USERPROFILE` as fallback.
+pub fun ResolveLinCandidates(linHomeOpt: ?String) -> List[String] {
+	let userHomeOpt = if BuildTarget.OS == .Windows {
+		match os.LookupEnv("USERPROFILE") {
+			.Some(v) => if v.Trim().Len() > 0 { .Some(v) } else { os.LookupEnv("HOME") }
+			.None => os.LookupEnv("HOME")
+		}
+	} else {
+		os.LookupEnv("HOME")
+	}
+	ResolveLinCandidatesWithHome(linHomeOpt, userHomeOpt)
+}
+
+/// Returns exit code `0` only when `tempOk`, `lin` is found, and version >= `MIN_LIN_VERSION`.
+pub fun DoctorExitCode(report: DoctorReport) -> I64 {
+	if !report.tempOk { return 1 }
+	if !report.linProbe.found { return 1 }
+	if report.linProbe.version.Len() == 0 { return 1 }
+	match CompareSemver(report.linProbe.version, MIN_LIN_VERSION) {
+		.Some(cmp) => {
+			if cmp >= 0 {
+				0
+			} else {
+				1
+			}
+		}
+		.None => 1
+	}
 }
 
 /// Probes a specific executable with `["--version"]` using `std.process.Command` (no shell).
@@ -201,7 +245,7 @@ pub fun ProbeLinFromEnv(linHomeOpt: ?String) -> LinProbeResult {
 		rawOutput: ""
 		version: ""
 		versionStatus: "not found"
-		detail: "lin executable not found in PATH or LIN_HOME/bin"
+		detail: "lin executable not found in LIN_HOME/bin, PATH, or ~/.lin/bin"
 	}
 	var i: I64 = 0
 	for i < candidates.Len() {

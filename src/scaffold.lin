@@ -6,7 +6,7 @@ import std.path
 import std.strings
 
 /// Version constant kept in sync with `lin.toml`.
-pub const VERSION: String = "0.3.0"
+pub const VERSION: String = "0.3.1"
 
 const MAX_PROJECT_NAME_LEN: I64 = 64
 const MAX_PATH_LEN: I64 = 512
@@ -226,6 +226,24 @@ fun IsLowerAlphaNum(b: U8) -> Bool {
 	b >= b'a' && b <= b'z' || b >= b'0' && b <= b'9'
 }
 
+fun ContainsPathSeparator(s: String) -> Bool {
+	var i: I64 = 0
+	for i < s.Len() {
+		let b = s.ByteAt(i)
+		if b == b'/' || b == b'\\' { return true }
+		i += 1
+	}
+	false
+}
+
+fun InvalidNameMessage(base: String, name: String) -> String {
+	if ContainsPathSeparator(name) {
+		base + " (hint: pass a valid package name and use --dir <path>)"
+	} else {
+		base
+	}
+}
+
 /// Validates a package/project name against `^[a-z0-9][a-z0-9_-]{0,63}$`.
 pub fun ValidateProjectName(name: String) -> Unit ! ScaffoldError {
 	let n = name.Len()
@@ -237,13 +255,13 @@ pub fun ValidateProjectName(name: String) -> Unit ! ScaffoldError {
 	}
 	let first = name.ByteAt(0)
 	if !IsLowerAlphaNum(first) {
-		return .Err(ScaffoldError.InvalidName("project name must start with lowercase ASCII letter or digit: '" + name + "'"))
+		return .Err(ScaffoldError.InvalidName(InvalidNameMessage("project name must start with lowercase ASCII letter or digit: '" + name + "'", name)))
 	}
 	var i: I64 = 1
 	for i < n {
 		let b = name.ByteAt(i)
 		if !IsLowerAlphaNum(b) && b != b'_' && b != b'-' {
-			return .Err(ScaffoldError.InvalidName("project name must match ^[a-z0-9][a-z0-9_-]{0,63}$: '" + name + "'"))
+			return .Err(ScaffoldError.InvalidName(InvalidNameMessage("project name must match ^[a-z0-9][a-z0-9_-]{0,63}$: '" + name + "'", name)))
 		}
 		i += 1
 	}

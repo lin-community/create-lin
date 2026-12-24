@@ -107,6 +107,30 @@ fun ValidateProjectNameAcceptsAndRejectsProperly(t: ^testing.Test) {
 }
 
 @Test
+fun ValidateProjectNameSuggestsDirFlagOnPathSeparators(t: ^testing.Test) {
+	let pathLike: List[String] = ["path/to/app", "/tmp/app", "../escape", "dir\\app", "\\app"]
+	var i: I64 = 0
+	for i < pathLike.Len() {
+		match ValidateProjectName(pathLike[i]) {
+			.Ok(_) => t.Fail("expected path-like name to be rejected: '" + pathLike[i] + "'")
+			.Err(e) => {
+				t.Equal(e.kind, ScaffoldErrorKind.InvalidName)
+				t.Assert(e.message.Contains("--dir <path>"), "expected --dir hint for '" + pathLike[i] + "', got: " + e.message)
+			}
+		}
+		i += 1
+	}
+
+	match ValidateProjectName("UpperCase") {
+		.Ok(_) => t.Fail("expected UpperCase to be rejected")
+		.Err(e) => {
+			t.Equal(e.kind, ScaffoldErrorKind.InvalidName)
+			t.Assert(!e.message.Contains("--dir <path>"), "unexpected --dir hint for name without path separator")
+		}
+	}
+}
+
+@Test
 fun PathTraversalChecksRejectUnsafeInputs(t: ^testing.Test) {
 	let badTargets: List[String] = ["", "../outside", "a/../../outside", "..", "a\\b", "bad\0dir", "line\nbreak"]
 	var i: I64 = 0
@@ -203,8 +227,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Api => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("import web_kit"))
 					t.Assert(app.content.Contains("web_kit.App"))
@@ -222,8 +246,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Crud => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
 					let sql = t.AssertSome(FindFile(files, "sql/001_init.sql"))
 					let repo = t.AssertSome(FindFile(files, "src/item_repo.lin"))
 					t.Assert(repo.content.Contains("WithTx"))
@@ -243,8 +267,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Fullstack => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.1.0\" }"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.3.2\""))
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("MountStaticSpa"))
 					t.Assert(app.content.Contains("web_kit.App"))
@@ -261,7 +285,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Desktop => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("grove_webview = { pkg = \"lin-community/grove-webview\""))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
+					t.Assert(toml.content.Contains("grove_webview = { pkg = \"lin-community/grove-webview\", version = \">=0.2.0\" }"))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("grove.desktop"))
 					let bridge = t.AssertSome(FindFile(files, "frontend/src/bridge.ts"))

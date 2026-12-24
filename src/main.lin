@@ -25,11 +25,7 @@ fun PrintPresets() {
 fun RunDoctor() -> I64 {
 	let report = CollectDoctorReport()
 	os.WriteStdout(FormatDoctorReport(report))
-	if report.tempOk {
-		0
-	} else {
-		1
-	}
+	DoctorExitCode(report)
 }
 
 fun ParseFlagValue(args: List[String], idx: I64, prefix: String) -> struct(Bool, String, I64) ! ScaffoldError {

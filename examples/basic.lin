@@ -1,0 +1,33 @@
+//! Minimal library usage example for `create-lin`.
+//!
+//! Check from the package root:
+//!   lin check --deny-warnings examples/basic.lin
+
+// WORKAROUND(lin): `import create_lin` fails with PKG009 for hyphenated package names in Lin 0.21.0; use `import src`.
+import src
+import std.os
+
+pub fun Main() -> I64 {
+	let name = "hello-api"
+	match src.ValidateProjectName(name) {
+		.Ok(_) => {}
+		.Err(e) => {
+			os.WriteStderr("invalid name: " + e.ToString() + "\n")
+			return 1
+		}
+	}
+
+	let opts = src.ScaffoldOptions{ name: name; preset: .Api; db: .Memory }
+	let files = match src.RenderProjectFiles(opts) {
+		.Ok(list) => list
+		.Err(e) => {
+			os.WriteStderr("render failed: " + e.ToString() + "\n")
+			return 1
+		}
+	}
+	os.WriteStdout("Rendered " + files.Len().ToString() + " files for " + name + "\n")
+
+	let report = src.CollectDoctorReport()
+	os.WriteStdout(src.FormatDoctorReport(report))
+	src.DoctorExitCode(report)
+}

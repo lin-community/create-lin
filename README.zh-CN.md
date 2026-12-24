@@ -17,7 +17,7 @@ lin build .
 lin run . -- presets
 ```
 
-> `0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
+> `0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
 
 ## CLI 命令
 
@@ -28,16 +28,16 @@ create-lin doctor
 create-lin --version | --help
 ```
 
-`create-lin doctor` 通过 `std.process.Command` 参数数组安全探测 `lin --version`（零 shell 字符串拼接），输出 `LIN_HOME` 与推荐最低版本提示（`>=0.21.0`，验证版本 `0.21.0`）；当 `PATH` 中缺失 `lin` 时返回结构化诊断信息且绝不 panic。
+`create-lin doctor` 通过 `std.process.Command` 参数数组安全探测 `lin --version`（零 shell 字符串拼接），检查 `LIN_HOME`，在未设置 `LIN_HOME` 且 `PATH` 未命中时回退探测 `~/.lin/bin/lin`（Windows 为 `%USERPROFILE%\.lin\bin\lin.exe`），输出推荐最低版本提示（`>=0.21.0`，验证版本 `0.21.0`）；当 `lin` 缺失、版本低于 `0.21.0` 或临时目录不可用时输出结构化诊断并返回退出码 `1`。
 
 ### 内置模板预设
 
 | 预设 | 技术栈 | 说明 |
 |---|---|---|
-| `api` | `web-kit`（别名 `web_kit`）+ `grove`（`>=0.3.2`） | 包含 `/healthz`、`/openapi.json`、`/docs`、`RouteModule`/`RouteHandler`、`trustProxyHeaders: false`、零端口 `TestClient` 单测、双系统 `ci.yml` 与 `.env.example` |
+| `api` | `web-kit`（`>=0.2.0`）+ `grove`（`>=0.4.2`） | 包含 `/healthz`、`/openapi.json`、`/docs`、`RouteModule`/`RouteHandler`、`trustProxyHeaders: false`、零端口 `TestClient` 单测、双系统 `ci.yml` 与 `.env.example` |
 | `crud` | `api` + `db` + `orm` | 新增 `WithTx` 事务示例与 `sql/001_init.sql` / `sql/items.sql`（按 `--db memory\|mysql\|postgres` 切换） |
 | `fullstack` | `crud` + `StaticSpa` | 极简 Vue 3 + TS + Vite 前端壳，内置 Lin Cyan Editorial 主题变量（`#0EA5E9` / `#06B6D4`） |
-| `desktop` | `grove.desktop` + `grove-webview` | 框架无关的 `window.__lin.invoke(cmd, args)` 桥接层、Vue 3 + TS + Vite 壳与 10 行 React 接入示例 |
+| `desktop` | `grove.desktop`（`>=0.4.2`）+ `grove-webview`（`>=0.2.0`） | 框架无关的 `window.__lin.invoke(cmd, args)` 桥接层、Vue 3 + TS + Vite 壳与 10 行 React 接入示例 |
 | `tui` | `tui`（`>=0.1.0`） | Elm `Model`/`Msg`/`Update`/`View` 骨架、Lin Cyan Editorial 配色（`#0EA5E9` / `#06B6D4`）、`NO_COLOR` 支持与无头 `MockTerminal` 单测 |
 | `mcp` | `mcp`（`>=0.1.0`）+ `json-schema`（别名 `json_schema`） | `stdio` JSON-RPC 2.0 入口（`mcp.ServeStdio`）、带 Schema 校验守卫的 `echo` 工具与无头握手单测 |
 

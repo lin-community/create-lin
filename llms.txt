@@ -1,100 +1,82 @@
-# create-lin 0.3.0 — AI Quick Reference (llms.txt)
+# Lin Programming Language — LLM Reference (lin 0.21.0)
 
-> Zero-dependency offline CLI project scaffolder for `api`, `crud`, `fullstack`, `desktop`, `tui`, and `mcp` Lin applications with built-in environment `doctor`.
+> Auto-generated directly from the compiler's embedded prelude SSOT and source ASTs (`lin doc --format llms`).
 
-- Package: `lin-community/create-lin` `0.3.0` (`lin >=0.21.0`, validated on `0.21.0`); `entry = "src"`; pure Lin, **zero dependencies**.
-- Tool repo with `[[bin]]` (`name = "create-lin"`, `entry = "src"`) supporting `lin install` (`lin install lin-community/create-lin` / `lin install --path .`); also exports `pub` scaffold/doctor APIs in root package.
-- 100% offline `.rodata` templates, zero network, zero `unsafe`, zero FFI; `.env.example` uses placeholders only.
+## Syntax & Anti-Hallucination Quick Reference
+- **Declarations**: `fun Name(a: I64, b: String) -> I64 { ... }`, `let x = 1` (immutable), `var y = 2` (mutable), `const N = 10`. Visibility: `pub`, `internal`, or private by default. No `fn`, `mut`, `:=`, or mandatory semicolons.
+- **Methods & Traits**: `def Point { pub fun Len(self) -> F64 { ... }; pub fun Move(var self, dx: F64) { ... } }` and `def Point: ToString { ... }` (use `def`, NOT `impl`).
+- **Types & Generics**: `I8/I16/I32/I64/I128/ISize`, `U8/U16/U32/U64/U128/USize`, `F16/F32/F64`, `Bool`, `Char`, `String`, `Unit` (`F16`/`I128`/`U128` are non-FFI-safe across `@Extern`/`@Export`). Generics use brackets: `List[T]`, `Map[K, V]`, `Set[T]`, `?T` (`Option[T]`), `T ! E` (`Result[T, E]`), `^T` (heap ref), `*T` (unsafe raw ptr).
+- **Literals & Strings**: list `[1, 2]`, map `["k": 1]`, empty map `[:]`, struct `Point{ x: 1; y: 2 }` (separate inline fields with `;` or newlines, NOT `,`), byte literal `b'a'`, string interpolation `"hi ${name}"`, multiline indent-stripped `"""..."""` (content begins on next line), and raw strings `#"no "escape""#` / `#"""..."""#`.
+- **Control Flow**: `if cond { ... } else { ... }`, `if let .Some(v) = opt { ... }`, `for x in xs { ... }`, `for cond { ... }` (NO `while` keyword), `match v { .Ok(x) => x; .Err(e) => ... }`, `defer { ... }`.
+- **Error Handling**: `Result[T, E]` is written `T ! E` with `.Ok(v)` / `.Err(e)`. Propagate errors with prefix `try expr` (NOT postfix `?`). Coalesce `?T` with `opt ?? fallback`.
+- **Concurrency**: `let tk = spawn { ... }; tk.Join()`, `Channel[T].New(cap)` (`ch <- v`, `<-ch`), `Mutex[T].New(init)` (`.With[R]((st) => ...)` / `.Get()` / `.Set(v)`).
+- **Attributes & Testing**: `@Test fun TestFoo(t: ^testing.Test)`, `@Bench fun BenchFoo(b: ^testing.Bench)`, `@Derive(.Ord, .ToString)`, `@When(BuildTarget.OS == .Windows)`, `@file:When(...)`, `@Embed("file")`, `@Extern("sym", abi: "c")`.
+- **Machine-Readable CLI**: `lin check --format json`, `lin build --format json`, `lin test --format json`, `lin inspect --format json`, `lin targets --format json`, `lin doc --format llms`, `lin mcp`.
 
-## CLI Commands, Flags & Exit Codes
-```text
-create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]
-create-lin presets
-create-lin doctor
-create-lin --version | --help
-```
-- Flags accept `--flag value` and `--flag=value`; `--force` / `-f` allows writing into a non-empty directory.
-- Defaults: `--preset api`, `--db memory`, `--dir <name>`, `--force false`. Values for `--preset` and `--db` are trimmed and case-insensitive.
-- Aliases: `--version` / `-V` / `version` (`create-lin 0.3.0`), `--help` / `-h` / `help`.
-- Rejects unknown flags (`-`), extra positional args, missing `<name>`, and missing flag values (exit `1`).
-- **`doctor` exit code gotcha**: exits `0` when `report.tempOk` is true, `1` when temp dir check fails — does **not** exit `1` when `lin` binary is missing!
+## Module `src`
+Environment diagnostics (`create-lin doctor`) with safe argv-array `lin --version` probing.
+- `pub const MIN_LIN_VERSION: String` — Minimum Lin toolchain version supported by generated templates.
+- `pub const RECOMMENDED_LIN_VERSION: String` — Recommended Lin toolchain version verified for `create-lin`.
+- `pub struct LinProbeResult { pub found: Bool pub binary: String pub rawOutput: String pub version: String pub versionStatus: String pub detail: String }` — Outcome of probing a `lin` executable via argv `["--version"]` (zero shell interpolation).
+- `pub struct DoctorReport { pub createLinVersion: String pub hostOs: String pub hostArch: String pub linHomeStatus: String pub linHomeValue: String pub linProbe: LinProbeResult pub tempOk: Bool pub noColorStatus: String }` — Structured report returned by `CollectDoctorReport`.
+- `pub fun ParseLinVersionOutput(raw: String) -> Option[String]` — Extracts the first `major.minor.patch` version substring from `lin --version` output.
+- `pub fun CompareSemver(a: String, b: String) -> Option[I64]` — Compares two `major.minor.patch` version strings (`-1`, `0`, `1`), or `.None` if malformed.
+- `pub fun ClassifyLinVersion(ver: String) -> String` — Classifies a parsed Lin version against `MIN_LIN_VERSION` and `RECOMMENDED_LIN_VERSION`.
+- `pub fun ResolveLinCandidatesWithHome(linHomeOpt: Option[String], userHomeOpt: Option[String]) -> List[String]` — Builds candidate `lin` executable paths ordered by preference:
+- `pub fun ResolveLinCandidates(linHomeOpt: Option[String]) -> List[String]` — Builds candidate `lin` executable paths using host `HOME` / `USERPROFILE` as fallback.
+- `pub fun DoctorExitCode(report: DoctorReport) -> I64` — Returns exit code `0` only when `tempOk`, `lin` is found, and version >= `MIN_LIN_VERSION`.
+- `pub fun ProbeLinBinary(program: String) -> LinProbeResult` — Probes a specific executable with `["--version"]` using `std.process.Command` (no shell).
+- `pub fun ProbeLinFromEnv(linHomeOpt: Option[String]) -> LinProbeResult` — Probes the active Lin toolchain from `LIN_HOME/bin` (when present) or `PATH`.
+- `pub fun CollectDoctorReport() -> DoctorReport` — Collects host environment details and runs the `lin --version` probe.
+- `pub fun FormatDoctorReport(r: DoctorReport) -> String` — Formats a `DoctorReport` as deterministic plain-text CLI output (`NO_COLOR`-safe).
+- `pub fun Main()`
+- `pub const VERSION: String` — Version constant kept in sync with `lin.toml`.
+- `pub enum Preset { Api Crud Fullstack Desktop Tui Mcp }` — Built-in offline project template presets.
+- `pub fun Preset.Eq(self, other: Preset) -> Bool`
+- `pub fun Preset.ToString(self) -> String`
+- `pub enum DbBackend { Memory Mysql Postgres }` — Database backend flavor used by `crud` and `fullstack` templates.
+- `pub fun DbBackend.Eq(self, other: DbBackend) -> Bool`
+- `pub fun DbBackend.ToString(self) -> String`
+- `pub struct ScaffoldOptions { pub name: String pub preset: Preset pub db: DbBackend pub targetDir: String pub force: Bool }` — Options controlling project generation and disk writes.
+- `pub struct GeneratedFile { pub relPath: String pub content: String }` — A single generated file relative to the target project root.
+- `pub enum ScaffoldErrorKind { InvalidName InvalidPath DirNotEmpty Io InvalidConfig }` — Structured error categories returned by `create-lin`.
+- `pub fun ScaffoldErrorKind.Eq(self, other: ScaffoldErrorKind) -> Bool`
+- `pub fun ScaffoldErrorKind.ToString(self) -> String`
+- `pub struct ScaffoldError { pub kind: ScaffoldErrorKind pub message: String }` — Structured error value returned by validation, rendering, and write operations.
+- `pub fun ScaffoldError.New(kind: ScaffoldErrorKind, message: String) -> ScaffoldError`
+- `pub fun ScaffoldError.InvalidName(msg: String) -> ScaffoldError`
+- `pub fun ScaffoldError.InvalidPath(msg: String) -> ScaffoldError`
+- `pub fun ScaffoldError.DirNotEmpty(msg: String) -> ScaffoldError`
+- `pub fun ScaffoldError.Io(msg: String) -> ScaffoldError`
+- `pub fun ScaffoldError.InvalidConfig(msg: String) -> ScaffoldError`
+- `pub fun ScaffoldError.Eq(self, other: ScaffoldError) -> Bool`
+- `pub fun ScaffoldError.ToString(self) -> String`
+- `pub fun FormatPreset(p: Preset) -> String` — Formats a `Preset` as its CLI identifier.
+- `pub fun ParsePreset(raw: String) -> Result[Preset,ScaffoldError]` — Parses a CLI preset string (`api`, `crud`, `fullstack`, `desktop`, `tui`, `mcp`).
+- `pub fun FormatDbBackend(db: DbBackend) -> String` — Formats a `DbBackend` as its CLI identifier.
+- `pub fun ParseDbBackend(raw: String) -> Result[DbBackend,ScaffoldError]` — Parses a CLI database backend string (`memory`, `mysql`, `postgres`).
+- `pub fun ProjectTitle(name: String) -> String` — Converts a validated project name into a Title/Display identifier.
+- `pub fun ProjectIdent(name: String) -> String` — Converts a project name into a valid Lin module/alias stem (replaces `-` with `_`).
+- `pub fun ValidateProjectName(name: String) -> Result[Unit,ScaffoldError]` — Validates a package/project name against `^[a-z0-9][a-z0-9_-]{0,63}$`.
+- `pub fun ValidateTargetDir(dir: String) -> Result[Unit,ScaffoldError]` — Validates a target output directory string, rejecting NUL, control bytes,
+- `pub fun ValidateRelativePath(rel: String) -> Result[Unit,ScaffoldError]` — Validates a generated file relative path, rejecting empty, absolute, drive-prefixed,
+- `pub fun RenderProjectFiles(opts: ScaffoldOptions) -> Result[List[GeneratedFile],ScaffoldError]` — Renders all files for the requested preset and database backend entirely in memory.
+- `pub fun WriteProject(opts: ScaffoldOptions) -> Result[List[String],ScaffoldError]` — Writes the rendered project files into `opts.targetDir` (or `opts.name` when empty).
+- `pub fun RenderCiYml() -> String`
+- `pub fun PushFile(files: List[GeneratedFile], relPath: String, content: String)`
+- `pub fun RenderApiToml(name: String) -> String`
+- `pub fun RenderApiAppLin(opts: ScaffoldOptions, extraSpaMount: Bool) -> String`
+- `pub fun RenderApiReadme(opts: ScaffoldOptions) -> String`
+- `pub fun RenderApiFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `api` preset.
+- `pub fun RenderCrudEnvExample(dbBackend: DbBackend) -> String`
+- `pub fun RenderCrudToml(name: String, dbBackend: DbBackend) -> String`
+- `pub fun RenderCrudSql(dbBackend: DbBackend) -> String`
+- `pub fun RenderCrudRepositoryLin(dbBackend: DbBackend) -> String`
+- `pub fun RenderCrudQueriesSql(dbBackend: DbBackend) -> String`
+- `pub fun RenderCrudReadme(opts: ScaffoldOptions) -> String`
+- `pub fun RenderCrudFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `crud` preset.
+- `pub fun RenderFullstackFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `fullstack` preset (`crud` + `StaticSpa` + Vue 3/TS/Vite).
+- `pub fun RenderDesktopFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `desktop` preset (`grove.desktop` + `grove-webview` + Vue 3/TS/Vite).
+- `pub fun RenderMcpFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `mcp` preset.
+- `pub fun RenderTuiFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `tui` preset.
 
-## Presets (6)
-All presets include `.gitignore` (`.lin/`, `*.o`, `*.a`, `*.exe`, `*.out`, `.env`, `.DS_Store`; plus `frontend/node_modules/`, `frontend/dist/` for `fullstack`/`desktop`), `.gitattributes` (`* text=auto eol=lf`), and `.github/workflows/ci.yml` (`ubuntu-latest` + `windows-latest`, pinned `LIN_VERSION: "0.21.0"`, `fmt --check`, `check --deny-warnings`, `test --no-cache -v`, `--race` on Linux).
-
-| Preset | Files | Lin Dependencies Emitted | Notes |
-|---|---:|---|---|
-| `api` | 9 | `web_kit >=0.1.0`, `grove >=0.3.2` | `GET /healthz`, `/openapi.json`, `/docs` (`exposeDocsInProd: false`), `trustProxyHeaders: false`, `.env.example`, `TestClient` tests |
-| `crud` | 13 | `api` + `db >=0.1.0`, `orm >=0.1.0`, `sql_builder >=0.1.0` (+ `mysql`/`postgres >=0.1.6`) | `sql/001_init.sql`, `sql/items.sql`, `Item` entity (`@Table`/`@Id`/`@Version`/`@SoftDelete`), `QueryWrapper`, `WithTx` |
-| `fullstack` | 20 | `crud` + Vue 3 / Vite 6 / TS 5.7 (`frontend/`) | `MountStaticSpa("/", "frontend/dist", "index.html")`, Vite dev proxy -> `127.0.0.1:8080` |
-| `desktop` | 18 | `grove >=0.3.3`, `grove_webview >=0.1.0` + Vue/Vite/TS | `DesktopApp` (`ping` + `StaticSpa`), `window.__lin.invoke` TS helper (`frontend/src/bridge.ts`), `BRIDGE.md` |
-| `tui` | 8 | `tui >=0.1.0` | No `.env.example`; Elm `Model`/`Msg`/`Update`/`View`, `EnvNoColor()`, `MockTerminal` + `FrameRenderer` tests |
-| `mcp` | 8 | `mcp >=0.1.0`, `json_schema >=0.1.0` | No `.env.example`; `mcp.ServeStdio`, `echo` tool with Draft 2020-12 schema (`additionalProperties: false`) |
-
-## Public API Surface
-
-### `src/scaffold.lin`
-- `const VERSION: String = "0.3.0"`
-- `enum Preset { Api Crud Fullstack Desktop Tui Mcp }`, `enum DbBackend { Memory Mysql Postgres }`
-- `struct ScaffoldOptions { pub name: String; pub preset: Preset = .Api; pub db: DbBackend = .Memory; pub targetDir: String = ""; pub force: Bool = false }`
-- `struct GeneratedFile { pub relPath: String; pub content: String }`
-- `enum ScaffoldErrorKind { InvalidName InvalidPath DirNotEmpty Io InvalidConfig }`
-- `struct ScaffoldError { pub kind: ScaffoldErrorKind; pub message: String }` — `.New(kind, msg)`, `.InvalidName`, `.InvalidPath`, `.DirNotEmpty`, `.Io`, `.InvalidConfig`.
-- `FormatPreset(p) -> String`, `ParsePreset(raw) -> Preset ! ScaffoldError`
-- `FormatDbBackend(db) -> String`, `ParseDbBackend(raw) -> DbBackend ! ScaffoldError`
-- `ProjectTitle(name) -> String`, `ProjectIdent(name) -> String` (replaces `-` with `_`)
-- `ValidateProjectName(name) -> Unit ! ScaffoldError`
-- `ValidateTargetDir(dir) -> Unit ! ScaffoldError`
-- `ValidateRelativePath(rel) -> Unit ! ScaffoldError`
-- `RenderProjectFiles(opts: ScaffoldOptions) -> List[GeneratedFile] ! ScaffoldError`
-- `WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError`
-
-### `src/doctor.lin`
-- `const MIN_LIN_VERSION: String = "0.21.0"`, `const RECOMMENDED_LIN_VERSION: String = "0.21.0"`
-- `struct LinProbeResult { found: Bool; binary: String; rawOutput: String; version: String; versionStatus: String; detail: String }`
-- `struct DoctorReport { createLinVersion: String; hostOs: String; hostArch: String; linHomeStatus: String; linHomeValue: String; linProbe: LinProbeResult; tempOk: Bool; noColorStatus: String }`
-- `ParseLinVersionOutput(raw) -> ?String`, `CompareSemver(a, b) -> ?I64`, `ClassifyLinVersion(ver) -> String`
-- `ResolveLinCandidates(linHomeOpt: ?String) -> List[String]` (prefers `$LIN_HOME/bin/lin` / `lin.exe`, then `"lin"` on `PATH`)
-- `ProbeLinBinary(program: String) -> LinProbeResult`, `ProbeLinFromEnv(linHomeOpt: ?String) -> LinProbeResult`
-- `CollectDoctorReport() -> DoctorReport`, `FormatDoctorReport(r: DoctorReport) -> String` (`NO_COLOR`-safe)
-
-### Template Renderers
-- `RenderApiFiles(opts)`, `RenderCrudFiles(opts)`, `RenderFullstackFiles(opts)`, `RenderDesktopFiles(opts)`, `RenderTuiFiles(opts)`, `RenderMcpFiles(opts)` -> `List[GeneratedFile]` (plus helpers `RenderCiYml`, `PushFile`, `RenderApiToml`, `RenderApiAppLin`, `RenderApiReadme`, `RenderCrudEnvExample`, `RenderCrudToml`, `RenderCrudSql`, `RenderCrudRepositoryLin`, `RenderCrudQueriesSql`, `RenderCrudReadme`).
-
-## Security, Guards & Gotchas
-- **`ValidateProjectName`**: strictly `^[a-z0-9][a-z0-9_-]{0,63}$` (1..64 bytes).
-- **`ValidateTargetDir`**: non-empty, `<= 512` bytes, rejects `\0`, `\`, `< 0x20`, `0x7F`, and any `..` segment (allows absolute paths and `.`).
-- **`ValidateRelativePath`** (checked on every `GeneratedFile.relPath`): non-empty, `<= 512` bytes, rejects `\0`, `\`, `< 0x20`, `0x7F`, leading/trailing `/`, Windows drive prefix (`C:`), `//`, `.`, and `..` segments.
-- **Overwrite guard (`WriteProject`)**: non-directory target -> `.InvalidPath`; non-empty directory with `force == false` -> `.DirNotEmpty`.
-- **Doctor subprocess safety**: uses `std.process.Command.New(program)` + `cmd.Arg("--version")` (argv array, zero shell interpolation).
-- **Template version skew note**: `api`/`crud`/`fullstack` templates currently emit `web_kit >=0.1.0` & `grove >=0.3.2` (latest `web-kit` is `0.2.0`, requiring `grove >=0.3.3`); `desktop` emits `grove_webview >=0.1.0` (latest is `0.2.0`).
-- **TUI preset note**: uses `tui.Theme.Default().primary` / `tui.Color.Rgb(...)` cleanly (`#ISSUE-077` fixed in `Lin 0.21.0`).
-- **Test temp dir note**: `doctor_test.lin` isolates subdirs under `t.TempDir()` (`#ISSUE-076` fixed in `Lin 0.21.0`).
-
-## Quick Recipes
-
-### 1. CLI Scaffolding & Environment Check
-```bash
-lin build .
-lin run . -- presets
-lin run . -- doctor
-lin run . -- new my-api --preset api
-lin run . -- new my-svc --preset crud --db postgres --dir ./out/my-svc
-lin run . -- new my-app --preset fullstack --db mysql --force
-```
-
-### 2. Programmatic Scaffold API
-```lin
-let files = try RenderProjectFiles(ScaffoldOptions{
-	name: "orders-api"
-	preset: .Crud
-	db: .Postgres
-})
-let written = try WriteProject(ScaffoldOptions{
-	name: "orders-api"
-	preset: .Crud
-	db: .Postgres
-	targetDir: "out/orders-api"
-	force: false
-})
-```
