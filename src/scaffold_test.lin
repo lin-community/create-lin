@@ -227,8 +227,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Api => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.0\" }"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.2\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.6.0\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("import web_kit"))
 					t.Assert(app.content.Contains("web_kit.App"))
@@ -246,8 +246,10 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Crud => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.0\" }"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.2\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.6.0\""))
+					t.Assert(toml.content.Contains("\"lin-community/db\" = \">=0.1.3\""))
+					t.Assert(toml.content.Contains("\"lin-community/orm\" = \">=0.1.3\""))
 					let sql = t.AssertSome(FindFile(files, "sql/001_init.sql"))
 					let repo = t.AssertSome(FindFile(files, "src/item_repo.lin"))
 					t.Assert(repo.content.Contains("WithTx"))
@@ -267,8 +269,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Fullstack => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.0\" }"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.2\""))
+					t.Assert(toml.content.Contains("web_kit = { pkg = \"lin-community/web-kit\", version = \">=0.2.2\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.6.0\""))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("MountStaticSpa"))
 					t.Assert(app.content.Contains("web_kit.App"))
@@ -285,8 +287,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Desktop => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.4.3\""))
-					t.Assert(toml.content.Contains("grove_webview = { pkg = \"lin-community/grove-webview\", version = \">=0.3.0\" }"))
+					t.Assert(toml.content.Contains("\"lin-community/grove\" = \">=0.6.0\""))
+					t.Assert(toml.content.Contains("grove_webview = { pkg = \"lin-community/grove-webview\", version = \">=0.4.1\" }"))
 					let legacyMod = "grove." + "desktop"
 					let legacyType = "Desktop" + "App"
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))

@@ -37,7 +37,7 @@ fun RenderFullstackReadme(opts: ScaffoldOptions) -> String {
 }
 
 fun RenderDesktopToml(name: String) -> String {
-	"[package]\n" + "name = \"" + name + "\"\n" + "version = \"0.1.0\"\n" + "lin = \">=0.21.0\"\n" + "entry = \"src\"\n" + "description = \"Desktop application built with grove.webview and grove-webview.\"\n" + "license = \"Apache-2.0\"\n\n" + "[dependencies]\n" + "\"lin-community/grove\" = \">=0.4.3\"\n" + "grove_webview = { pkg = \"lin-community/grove-webview\", version = \">=0.3.0\" }\n"
+	"[package]\n" + "name = \"" + name + "\"\n" + "version = \"0.1.0\"\n" + "lin = \">=0.21.0\"\n" + "entry = \"src\"\n" + "description = \"Desktop application built with grove.webview and grove-webview.\"\n" + "license = \"Apache-2.0\"\n\n" + "[dependencies]\n" + "\"lin-community/grove\" = \">=0.6.0\"\n" + "grove_webview = { pkg = \"lin-community/grove-webview\", version = \">=0.4.1\" }\n"
 }
 
 fun RenderDesktopLin(opts: ScaffoldOptions) -> String {

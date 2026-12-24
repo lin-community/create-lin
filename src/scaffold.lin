@@ -6,7 +6,7 @@ import std.path
 import std.strings
 
 /// Version constant kept in sync with `lin.toml`.
-pub const VERSION: String = "0.3.2"
+pub const VERSION: String = "0.3.3"
 
 const MAX_PROJECT_NAME_LEN: I64 = 64
 const MAX_PATH_LEN: I64 = 512
