@@ -14,7 +14,7 @@ fun PrintUsage() {
 }
 
 fun PrintPresets() {
-	let lines = ["╭─ Available Presets ──────────────────────────────────────────────────────────╮\n", "│ api        web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)  │\n", "│ crud       api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres) │\n", "│ fullstack  crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)         │\n", "│ desktop    api + grove.desktop + grove-webview + window.__lin.invoke         │\n", "│ tui        tui Elm Model/Msg/Update/View + Lin Cyan + NO_COLOR + MockTerm    │\n", "│ mcp        mcp stdio server + json-schema tool guard + headless tests        │\n", "╰──────────────────────────────────────────────────────────────────────────────╯\n", "Database backends (--db): memory (default), mysql, postgres\n"]
+	let lines = ["╭─ Available Presets ──────────────────────────────────────────────────────────╮\n", "│ api        web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)  │\n", "│ crud       api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres) │\n", "│ fullstack  crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)         │\n", "│ desktop    api + grove.webview + grove-webview + window.__lin.invoke         │\n", "│ tui        tui Elm Model/Msg/Update/View + Lin Cyan + NO_COLOR + MockTerm    │\n", "│ mcp        mcp stdio server + json-schema tool guard + headless tests        │\n", "╰──────────────────────────────────────────────────────────────────────────────╯\n", "Database backends (--db): memory (default), mysql, postgres\n"]
 	var i: I64 = 0
 	for i < lines.Len() {
 		os.WriteStdout(lines[i])

@@ -76,7 +76,7 @@ Environment diagnostics (`create-lin doctor`) with safe argv-array `lin --versio
 - `pub fun RenderCrudReadme(opts: ScaffoldOptions) -> String`
 - `pub fun RenderCrudFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `crud` preset.
 - `pub fun RenderFullstackFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `fullstack` preset (`crud` + `StaticSpa` + Vue 3/TS/Vite).
-- `pub fun RenderDesktopFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `desktop` preset (`grove.desktop` + `grove-webview` + Vue 3/TS/Vite).
+- `pub fun RenderDesktopFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `desktop` preset (`grove.webview` + `grove-webview` + Vue 3/TS/Vite).
 - `pub fun RenderMcpFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `mcp` preset.
 - `pub fun RenderTuiFiles(opts: ScaffoldOptions) -> List[GeneratedFile]` — Renders all files for the `tui` preset.
 

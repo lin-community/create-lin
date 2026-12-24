@@ -1,6 +1,6 @@
 # create-lin
 
-零依赖、纯 Lin 的离线项目脚手架 CLI，一键生成 [`web-kit`](https://github.com/lin-community/web-kit)、[`grove`](https://github.com/lin-community/grove)、[`db`](https://github.com/lin-community/db)、[`orm`](https://github.com/lin-community/orm)、全栈 Vue 3 + TypeScript + Vite、`grove.desktop` + `grove-webview` 桌面应用、[`tui`](https://github.com/lin-community/tui) 终端应用以及 [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) 服务骨架。
+零依赖、纯 Lin 的离线项目脚手架 CLI，一键生成 [`web-kit`](https://github.com/lin-community/web-kit)、[`grove`](https://github.com/lin-community/grove)、[`db`](https://github.com/lin-community/db)、[`orm`](https://github.com/lin-community/orm)、全栈 Vue 3 + TypeScript + Vite、`grove.webview` + `grove-webview` 桌面应用、[`tui`](https://github.com/lin-community/tui) 终端应用以及 [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) 服务骨架。
 
 ## 构建与运行
 
@@ -17,7 +17,7 @@ lin build .
 lin run . -- presets
 ```
 
-> `0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
+> `0.3.2` 保留 CLI 参数 `--preset desktop`，将生成的桌面模板从 `grove.desktop` / `DesktopApp` 迁至 `grove.webview` / `WebViewApp`（`grove >=0.4.3`、`grove-webview >=0.3.0`）。`0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持在 `Lin 0.21.0` 上使用 `lin install` 全局安装。
 
 ## CLI 命令
 
@@ -37,7 +37,7 @@ create-lin --version | --help
 | `api` | `web-kit`（`>=0.2.0`）+ `grove`（`>=0.4.2`） | 包含 `/healthz`、`/openapi.json`、`/docs`、`RouteModule`/`RouteHandler`、`trustProxyHeaders: false`、零端口 `TestClient` 单测、双系统 `ci.yml` 与 `.env.example` |
 | `crud` | `api` + `db` + `orm` | 新增 `WithTx` 事务示例与 `sql/001_init.sql` / `sql/items.sql`（按 `--db memory\|mysql\|postgres` 切换） |
 | `fullstack` | `crud` + `StaticSpa` | 极简 Vue 3 + TS + Vite 前端壳，内置 Lin Cyan Editorial 主题变量（`#0EA5E9` / `#06B6D4`） |
-| `desktop` | `grove.desktop`（`>=0.4.2`）+ `grove-webview`（`>=0.2.0`） | 框架无关的 `window.__lin.invoke(cmd, args)` 桥接层、Vue 3 + TS + Vite 壳与 10 行 React 接入示例 |
+| `desktop` | `grove.webview`（`>=0.4.3`）+ `grove-webview`（`>=0.3.0`） | 框架无关的 `window.__lin.invoke(cmd, args)` 桥接层、`WebViewApp` 骨架、Vue 3 + TS + Vite 壳与 10 行 React 接入示例 |
 | `tui` | `tui`（`>=0.1.0`） | Elm `Model`/`Msg`/`Update`/`View` 骨架、Lin Cyan Editorial 配色（`#0EA5E9` / `#06B6D4`）、`NO_COLOR` 支持与无头 `MockTerminal` 单测 |
 | `mcp` | `mcp`（`>=0.1.0`）+ `json-schema`（别名 `json_schema`） | `stdio` JSON-RPC 2.0 入口（`mcp.ServeStdio`）、带 Schema 校验守卫的 `echo` 工具与无头握手单测 |
 

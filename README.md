@@ -1,6 +1,6 @@
 # create-lin
 
-Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, `grove.desktop` + `grove-webview`, [`tui`](https://github.com/lin-community/tui), and [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) projects.
+Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, `grove.webview` + `grove-webview`, [`tui`](https://github.com/lin-community/tui), and [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) projects.
 
 ## Installation & Build
 
@@ -17,7 +17,7 @@ lin build .
 lin run . -- presets
 ```
 
-> Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation on `Lin 0.21.0`.
+> Release `0.3.2` keeps `--preset desktop` unchanged while migrating the generated desktop template from `grove.desktop` / `DesktopApp` to `grove.webview` / `WebViewApp` (`grove >=0.4.3`, `grove-webview >=0.3.0`). Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation on `Lin 0.21.0`.
 
 ## CLI Usage
 
@@ -37,7 +37,7 @@ create-lin --version | --help
 | `api` | `web-kit` (`>=0.2.0`) + `grove` (`>=0.4.2`) | `/healthz`, `/openapi.json`, `/docs`, `RouteModule`/`RouteHandler`, `trustProxyHeaders: false`, zero-port `TestClient` tests, 2-OS `ci.yml`, `.env.example` |
 | `crud` | `api` + `db` + `orm` | `WithTx` sample repo, `sql/001_init.sql` & `sql/items.sql` switched by `--db memory\|mysql\|postgres` |
 | `fullstack` | `crud` + `StaticSpa` | Minimal Vue 3 + TS + Vite shell using Lin Cyan Editorial tokens (`#0EA5E9` / `#06B6D4`) |
-| `desktop` | `grove.desktop` (`>=0.4.2`) + `grove-webview` (`>=0.2.0`) | Framework-agnostic `window.__lin.invoke(cmd, args)` bridge, Vue 3 + TS + Vite shell, React 10-line note |
+| `desktop` | `grove.webview` (`>=0.4.3`) + `grove-webview` (`>=0.3.0`) | Framework-agnostic `window.__lin.invoke(cmd, args)` bridge, `WebViewApp` shell, Vue 3 + TS + Vite, React 10-line note |
 | `tui` | `tui` (`>=0.1.0`) | Elm `Model`/`Msg`/`Update`/`View` skeleton, Lin Cyan Editorial (`#0EA5E9` / `#06B6D4`), `NO_COLOR`, headless `MockTerminal` tests |
 | `mcp` | `mcp` (`>=0.1.0`) + `json-schema` (`json_schema`) | `stdio` JSON-RPC 2.0 server (`mcp.ServeStdio`), schema-guarded `echo` tool, headless handshake tests |
 
