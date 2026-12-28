@@ -6,7 +6,7 @@ import std.path
 import std.strings
 
 /// Version constant kept in sync with `lin.toml`.
-pub const VERSION: String = "0.3.4"
+pub const VERSION: String = "0.3.5"
 
 const MAX_PROJECT_NAME_LEN: I64 = 64
 const MAX_PATH_LEN: I64 = 512
@@ -446,14 +446,17 @@ pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError {
 	}
 
 	let written = List[String].WithCapacity(files.Len())
+	var lastParent = ""
 	var i: I64 = 0
 	for i < files.Len() {
 		let f = files[i]
 		let fullPath = outDir.Join(f.relPath)
 		let parent = fullPath.Dir().AsString()
-		if parent.Len() > 0 && parent != "." {
+		if parent.Len() > 0 && parent != "." && parent != lastParent {
 			match fs.EnsureDir(parent) {
-				.Ok(_) => {}
+				.Ok(_) => {
+					lastParent = parent
+				}
 				.Err(e) => return .Err(FormatIoErr("create directory", parent, e))
 			}
 		}
