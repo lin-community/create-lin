@@ -95,7 +95,7 @@ fun ValidateProjectNameAcceptsAndRejectsProperly(t: ^testing.Test) {
 		"my-app",
 		"my_app_123",
 		"create-lin-demo-01",
-		"a123456789012345678901234567890123456789012345678901234567890123"
+		"a123456789012345678901234567890123456789012345678901234567890123",
 	]
 	var i: I64 = 0
 	for i < validNames.Len() {
@@ -117,7 +117,7 @@ fun ValidateProjectNameAcceptsAndRejectsProperly(t: ^testing.Test) {
 		"a/b",
 		"a\\b",
 		"bad\0name",
-		"a1234567890123456789012345678901234567890123456789012345678901234"
+		"a1234567890123456789012345678901234567890123456789012345678901234",
 	]
 	i = 0
 	for i < invalidNames.Len() {
@@ -140,7 +140,7 @@ fun ValidateProjectNameSuggestsDirFlagOnPathSeparators(t: ^testing.Test) {
 				t.Equal(e.kind, ScaffoldErrorKind.InvalidName)
 				t.Assert(
 					e.message.Contains("--dir <path>"),
-					"expected --dir hint for '" + pathLike[i] + "', got: " + e.message
+					"expected --dir hint for '" + pathLike[i] + "', got: " + e.message,
 				)
 			}
 		}
@@ -159,7 +159,7 @@ fun ValidateProjectNameSuggestsDirFlagOnPathSeparators(t: ^testing.Test) {
 @Test
 fun PathTraversalChecksRejectUnsafeInputs(t: ^testing.Test) {
 	let badTargets: List[String] = [
-		"", "../outside", "a/../../outside", "..", "a\\b", "bad\0dir", "line\nbreak"
+		"", "../outside", "a/../../outside", "..", "a\\b", "bad\0dir", "line\nbreak",
 	]
 	var i: I64 = 0
 	for i < badTargets.Len() {
@@ -171,7 +171,7 @@ fun PathTraversalChecksRejectUnsafeInputs(t: ^testing.Test) {
 	}
 
 	let badRels: List[String] = [
-		"", "/etc/passwd", "trailing/", "a/../b", "a/./b", "a//b", "C:/win", "a\\b", "a\0b"
+		"", "/etc/passwd", "trailing/", "a/../b", "a/./b", "a//b", "C:/win", "a\\b", "a\0b",
 	]
 	i = 0
 	for i < badRels.Len() {
@@ -242,7 +242,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 
 			let toml = t.AssertSome(FindFile(files, "lin.toml"))
 			t.Assert(toml.content.Contains("name = \"" + name + "\""))
-			t.Assert(toml.content.Contains(#"lin = ">=0.21.0""#))
+			t.Assert(toml.content.Contains(#"lin = ">=0.22.0""#))
 			t.Assert(toml.content.Contains(#"entry = "src""#))
 			t.Assert(!toml.content.Contains("[[bin]]"))
 			t.Assert(!toml.content.Contains("pure ="))
@@ -278,7 +278,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains(#"web_kit = { pkg = "lin-community/web-kit", version = ">=0.2.2" }"#))
 					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.6.1""#))
-					t.Assert(toml.content.Contains(#""lin-community/db" = ">=0.1.3""#))
+					t.Assert(toml.content.Contains(#""lin-community/db" = ">=0.2.0""#))
 					t.Assert(toml.content.Contains(#""lin-community/orm" = ">=0.1.3""#))
 					let sql = t.AssertSome(FindFile(files, "sql/001_init.sql"))
 					let repo = t.AssertSome(FindFile(files, "src/item_repo.lin"))

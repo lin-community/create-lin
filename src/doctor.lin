@@ -172,7 +172,12 @@ pub fun ResolveLinCandidatesWithHome(linHomeOpt: ?String, userHomeOpt: ?String) 
 		if let .Some(rawUserHome) = userHomeOpt {
 			let userHome = rawUserHome.Trim()
 			if userHome.Len() > 0 {
-				let fallbackBin = path.Path.New(userHome).Join(".lin").Join("bin").Join(binName).AsString()
+				let fallbackBin = path.Path
+					.New(userHome)
+					.Join(".lin")
+					.Join("bin")
+					.Join(binName)
+					.AsString()
 				if fs.Exists(fallbackBin) {
 					candidates.Push(fallbackBin)
 				}

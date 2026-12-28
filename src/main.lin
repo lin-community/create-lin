@@ -23,7 +23,7 @@ fun PrintPresets() {
 		"│ tui        tui Elm Model/Msg/Update/View + Lin Cyan + NO_COLOR + MockTerm    │\n",
 		"│ mcp        mcp stdio server + json-schema tool guard + headless tests        │\n",
 		"╰──────────────────────────────────────────────────────────────────────────────╯\n",
-		"Database backends (--db): memory (default), mysql, postgres\n"
+		"Database backends (--db): memory (default), mysql, postgres\n",
 	]
 	var i: I64 = 0
 	for i < lines.Len() {

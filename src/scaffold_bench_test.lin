@@ -11,7 +11,7 @@ import std.testing
 fun BenchRenderApiPreset(b: ^testing.Bench) {
 	let names: List[String] = ["alpha-api", "beta-svc", "gamma-web", "delta-node"]
 	let idx = box 0
-	b.Iter(() => {
+	b.Iter { =>
 		let i = *idx
 		*idx = i + 1
 		let opts = ScaffoldOptions{ name: names[i & 3]; preset: .Api; db: .Memory }
@@ -19,14 +19,14 @@ fun BenchRenderApiPreset(b: ^testing.Bench) {
 			.Ok(files) => b.Keep(files.Len())
 			.Err(_) => b.Keep(0)
 		}
-	})
+	}
 }
 
 @Bench
 fun BenchRenderCrudPreset(b: ^testing.Bench) {
 	let dbs: List[DbBackend] = [.Memory, .Mysql, .Postgres]
 	let idx = box 0
-	b.Iter(() => {
+	b.Iter { =>
 		let i = *idx
 		*idx = i + 1
 		let opts = ScaffoldOptions{ name: "orders-service"; preset: .Crud; db: dbs[i % 3] }
@@ -34,7 +34,7 @@ fun BenchRenderCrudPreset(b: ^testing.Bench) {
 			.Ok(files) => b.Keep(files.Len())
 			.Err(_) => b.Keep(0)
 		}
-	})
+	}
 }
 
 @Bench
@@ -51,21 +51,21 @@ fun BenchScaffoldToTempDir(b: ^testing.Bench) {
 		targetDir: base
 		force: true
 	}
-	b.Iter(() => {
+	b.Iter { =>
 		match WriteProject(opts) {
 			.Ok(list) => b.Keep(list.Len())
 			.Err(_) => b.Keep(0)
 		}
-	})
+	}
 }
 
 @Bench
 fun BenchValidateProjectName1k(b: ^testing.Bench) {
 	let samples: List[String] = [
 		"alpha-service", "beta_worker_01", "gamma2026", "delta-api-v2", "InvalidName", "../escape",
-		"-leading", "valid-pkg-name"
+		"-leading", "valid-pkg-name",
 	]
-	b.Iter(() => {
+	b.Iter { =>
 		var okCount: I64 = 0
 		var i: I64 = 0
 		for i < 1000 {
@@ -78,5 +78,5 @@ fun BenchValidateProjectName1k(b: ^testing.Bench) {
 			i += 1
 		}
 		b.Keep(okCount)
-	})
+	}
 }
