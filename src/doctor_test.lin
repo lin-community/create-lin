@@ -20,8 +20,8 @@ fun ParseAndClassifyLinVersions(t: ^testing.Test) {
 	t.Equal(t.AssertSome(CompareSemver("0.22.0", "0.21.0")), 1)
 	t.Assert(CompareSemver("bad", "0.21.0").IsNone())
 
-	t.Equal(ClassifyLinVersion("0.21.0"), "compatible (recommended 0.21.1)")
-	t.Equal(ClassifyLinVersion("0.21.1"), "ok")
+	t.Equal(ClassifyLinVersion("0.21.0"), "compatible (recommended 0.22.0)")
+	t.Equal(ClassifyLinVersion("0.21.1"), "compatible (recommended 0.22.0)")
 	t.Equal(ClassifyLinVersion("0.22.0"), "ok")
 	t.Assert(ClassifyLinVersion("0.20.2").Contains("outdated"))
 	t.Assert(ClassifyLinVersion("0.19.9").Contains("outdated"))

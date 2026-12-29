@@ -215,18 +215,18 @@ const TPL_DESKTOP_TEST_LIN: String = """
 		}
 		let resp = app.DispatchInvoke(
 			app.LaunchToken(),
-			"127.0.0.1:0",
-			"http://127.0.0.1:0",
-			webview.InvokeRequest{ id: "1"; command: "ping"; argsJson: "{}" }
+			"127.0.0.1:8080",
+			"http://127.0.0.1:8080",
+			webview.InvokeRequest{ id: "1"; command: "ping"; argsJson: "{}" },
 		)
 		t.Assert(resp.ok)
 		t.Assert(resp.dataJson.Contains("pong"))
 
 		let rejected = app.DispatchInvoke(
 			"invalid-token",
-			"127.0.0.1:0",
-			"http://127.0.0.1:0",
-			webview.InvokeRequest{ id: "2"; command: "ping"; argsJson: "{}" }
+			"127.0.0.1:8080",
+			"http://127.0.0.1:8080",
+			webview.InvokeRequest{ id: "2"; command: "ping"; argsJson: "{}" },
 		)
 		t.Assert(!rejected.ok)
 	}
@@ -298,11 +298,11 @@ fun RenderFullstackReadme(opts: ScaffoldOptions) -> String {
 
 fun RenderDesktopToml(name: String) -> String {
 	"[package]\n" + "name = \"" + name + "\"\n" + #"version = "0.1.0"\#n"# +
-		#"lin = ">=0.22.0"\#n"# + #"entry = "src"\#n"# +
+		#"lin = ">=0.22.0-rc.1"\#n"# + #"entry = "src"\#n"# +
 		#"description = "Desktop application built with grove.webview and grove-webview."\#n"# +
 		#"license = "Apache-2.0"\#n\#n"# + "[dependencies]\n" +
-		#""lin-community/grove" = ">=0.6.1"\#n"# +
-		#"grove_webview = { pkg = "lin-community/grove-webview", version = ">=0.4.1" }\#n"#
+		#""lin-community/grove" = ">=0.7.0"\#n"# +
+		#"grove_webview = { pkg = "lin-community/grove-webview", version = ">=0.5.0" }\#n"#
 }
 
 fun RenderDesktopLin(opts: ScaffoldOptions) -> String {

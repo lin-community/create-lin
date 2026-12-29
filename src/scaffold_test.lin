@@ -92,8 +92,8 @@ fun ValidateProjectNameAcceptsAndRejectsProperly(t: ^testing.Test) {
 	let validNames: List[String] = [
 		"a",
 		"0",
-		"my-app",
-		"my_app_123",
+		"hello-app",
+		"hello_app_123",
 		"create-lin-demo-01",
 		"a123456789012345678901234567890123456789012345678901234567890123",
 	]
@@ -237,19 +237,24 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				t.Assert(!f.content.Contains("Sprou" + "t"), "stale legacy symbol name in " + f.relPath)
 				t.Assert(!f.content.Contains(badPrivKey), "hardcoded private key in " + f.relPath)
 				t.Assert(!f.content.Contains(badSkToken), "hardcoded secret token in " + f.relPath)
+				t.Assert(!f.content.Contains("json.JsonValue"), "deprecated json.JsonValue in " + f.relPath)
+				t.Assert(!f.content.Contains("json.ParseOptions"), "deprecated json.ParseOptions in " + f.relPath)
+				t.Assert(!f.content.Contains("gen.GenOutput"), "deprecated gen.GenOutput in " + f.relPath)
+				t.Assert(!f.content.Contains("rand.RandomBytes"), "deprecated rand.RandomBytes in " + f.relPath)
+				t.Assert(!f.content.Contains("my-app"), "legacy placeholder name my-app in " + f.relPath)
 				fi += 1
 			}
 
 			let toml = t.AssertSome(FindFile(files, "lin.toml"))
 			t.Assert(toml.content.Contains("name = \"" + name + "\""))
-			t.Assert(toml.content.Contains(#"lin = ">=0.22.0""#))
+			t.Assert(toml.content.Contains(#"lin = ">=0.22.0-rc.1""#))
 			t.Assert(toml.content.Contains(#"entry = "src""#))
 			t.Assert(!toml.content.Contains("[[bin]]"))
 			t.Assert(!toml.content.Contains("pure ="))
 
 			let ci = t.AssertSome(FindFile(files, ".github/workflows/ci.yml"))
 			t.Assert(ci.content.Contains("[ubuntu-latest, windows-latest]"))
-			t.Assert(ci.content.Contains(#"LIN_VERSION: "0.21.1""#))
+			t.Assert(ci.content.Contains(#"LIN_VERSION: "0.22.0-rc.1""#))
 			t.Assert(ci.content.Contains("lin test --no-cache -v ."))
 			t.Assert(ci.content.Contains("lin test --no-cache --race -v ."))
 
@@ -258,7 +263,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains(#"web_kit = { pkg = "lin-community/web-kit", version = ">=0.2.2" }"#))
-					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.6.1""#))
+					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.7.0""#))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("import web_kit"))
 					t.Assert(app.content.Contains("web_kit.App"))
@@ -277,7 +282,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains(#"web_kit = { pkg = "lin-community/web-kit", version = ">=0.2.2" }"#))
-					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.6.1""#))
+					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.7.0""#))
 					t.Assert(toml.content.Contains(#""lin-community/db" = ">=0.2.0""#))
 					t.Assert(toml.content.Contains(#""lin-community/orm" = ">=0.1.3""#))
 					let sql = t.AssertSome(FindFile(files, "sql/001_init.sql"))
@@ -300,7 +305,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
 					t.Assert(toml.content.Contains(#"web_kit = { pkg = "lin-community/web-kit", version = ">=0.2.2" }"#))
-					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.6.1""#))
+					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.7.0""#))
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("MountStaticSpa"))
 					t.Assert(app.content.Contains("web_kit.App"))
@@ -317,8 +322,8 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 				.Desktop => {
 					let envFile = t.AssertSome(FindFile(files, ".env.example"))
 					t.Assert(envFile.content.Contains("JWT_SECRET=<"))
-					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.6.1""#))
-					t.Assert(toml.content.Contains(#"grove_webview = { pkg = "lin-community/grove-webview", version = ">=0.4.1" }"#))
+					t.Assert(toml.content.Contains(#""lin-community/grove" = ">=0.7.0""#))
+					t.Assert(toml.content.Contains(#"grove_webview = { pkg = "lin-community/grove-webview", version = ">=0.5.0" }"#))
 					let legacyMod = "grove." + "desktop"
 					let legacyType = "Desktop" + "App"
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
@@ -371,6 +376,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					let app = t.AssertSome(FindFile(files, "src/app.lin"))
 					t.Assert(app.content.Contains("import json_schema"))
 					t.Assert(app.content.Contains("import mcp"))
+					t.Assert(app.content.Contains("args: json.Value"))
 					t.Assert(app.content.Contains("ECHO_INPUT_SCHEMA"))
 					t.Assert(app.content.Contains("json_schema.Compile"))
 					t.Assert(app.content.Contains("json_schema.ValidateJson"))
@@ -379,6 +385,7 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 					t.Assert(mainLin.content.Contains("mcp.ServeStdio"))
 					let appTest = t.AssertSome(FindFile(files, "src/app_test.lin"))
 					t.Assert(appTest.content.Contains("mcp.McpClient.New()"))
+					t.Assert(appTest.content.Contains("json.Value.Obj"))
 					t.Assert(appTest.content.Contains("-32602"))
 				}
 			}
@@ -392,14 +399,14 @@ fun MatrixSixByThreeSnapshotsAndHygiene(t: ^testing.Test) {
 @Test
 fun WriteProjectEnforcesNonEmptyDirAndForceOverwrite(t: ^testing.Test) {
 	let root = t.TempDir()
-	let target = path.Path.New(root).Join("my-service").AsString()
+	let target = path.Path.New(root).Join("hello-service").AsString()
 	_ = fs.RemoveAll(target)
 	defer {
 		_ = fs.RemoveAll(target)
 	}
 
 	let opts = ScaffoldOptions{
-		name: "my-service"
+		name: "hello-service"
 		preset: .Api
 		db: .Memory
 		targetDir: target
@@ -425,7 +432,7 @@ fun WriteProjectEnforcesNonEmptyDirAndForceOverwrite(t: ^testing.Test) {
 
 	// Writing again with --force succeeds cleanly.
 	let forcedOpts = ScaffoldOptions{
-		name: "my-service"
+		name: "hello-service"
 		preset: .Crud
 		db: .Postgres
 		targetDir: target
@@ -537,7 +544,7 @@ fun ParseCliFlagsAndHelpers(t: ^testing.Test) {
 	}
 	t.Equal(mcpP, Preset.Mcp)
 
-	let tuiOpts = match ParseNewArgs(["my-tui", "--preset", "tui"]) {
+	let tuiOpts = match ParseNewArgs(["hello-tui", "--preset", "tui"]) {
 		.Ok(o) => o
 		.Err(e) => {
 			t.Fail("ParseNewArgs(tui) failed: " + e.ToString())
@@ -546,7 +553,7 @@ fun ParseCliFlagsAndHelpers(t: ^testing.Test) {
 	}
 	t.Equal(tuiOpts.preset, Preset.Tui)
 
-	let mcpOpts = match ParseNewArgs(["my-mcp", "--preset=mcp"]) {
+	let mcpOpts = match ParseNewArgs(["hello-mcp", "--preset=mcp"]) {
 		.Ok(o) => o
 		.Err(e) => {
 			t.Fail("ParseNewArgs(mcp) failed: " + e.ToString())
