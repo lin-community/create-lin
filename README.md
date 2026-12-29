@@ -1,13 +1,15 @@
 # create-lin
 
+English | [简体中文](README.zh-CN.md)
+
 Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, `grove.webview` + `grove-webview`, [`tui`](https://github.com/lin-community/tui), and [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) projects.
 
 ## Installation & Build
 
-Requires [Lin](https://github.com/linlang-dev/lin) `>= 0.21.0` (verified on `Lin 0.21.0`):
+Requires [Lin](https://github.com/linlang-dev/lin) `>= 0.22.0`:
 
 ```bash
-# Install globally via [[bin]] (Lin >= 0.21.0)
+# Install globally via [[bin]] (Lin >= 0.22.0)
 lin install lin-community/create-lin
 # Or from a local checkout
 lin install --path .
@@ -17,7 +19,7 @@ lin build .
 lin run . -- presets
 ```
 
-> Release `0.3.4` switches generated CI templates and `RECOMMENDED_LIN_VERSION` to `Lin 0.21.1` (package itself stays `lin = ">=0.21.0"`), bumps `grove` template floor to `>=0.6.1`, formats all 6 rendered presets cleanly for `0.21.1 lin fmt --check`, and restores `import create_lin` in `examples/basic.lin`. Release `0.3.3` aligns scaffold template default dependency floors to `grove >=0.6.0`, `grove-webview >=0.4.1`, `web-kit >=0.2.2`, `db >=0.1.3`, and `orm >=0.1.3`. Release `0.3.2` keeps `--preset desktop` unchanged while migrating the generated desktop template from `grove.desktop` / `DesktopApp` to `grove.webview` / `WebViewApp` (`grove >=0.4.3`, `grove-webview >=0.3.0`). Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation on `Lin 0.21.0`.
+> Release `0.3.5` aligns the package to `lin = ">=0.22.0"`, updates CRUD templates to `mysql`/`postgres.OpenDatabase`, and caches `lastParent` in `WriteProject`. Release `0.3.4` switched generated CI templates and `RECOMMENDED_LIN_VERSION` to `Lin 0.21.1`, bumped `grove` template floor to `>=0.6.1`, formatted all 6 rendered presets cleanly for `lin fmt --check`, and restored `import create_lin` in `examples/basic.lin`. Release `0.3.3` aligns scaffold template default dependency floors to `grove >=0.6.0`, `grove-webview >=0.4.1`, `web-kit >=0.2.2`, `db >=0.1.3`, and `orm >=0.1.3`. Release `0.3.2` keeps `--preset desktop` unchanged while migrating the generated desktop template from `grove.desktop` / `DesktopApp` to `grove.webview` / `WebViewApp` (`grove >=0.4.3`, `grove-webview >=0.3.0`). Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation.
 
 ## CLI Usage
 
@@ -28,7 +30,7 @@ create-lin doctor
 create-lin --version | --help
 ```
 
-`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, falls back to `~/.lin/bin/lin` (`%USERPROFILE%\.lin\bin\lin.exe` on Windows) when `LIN_HOME` is unset and `PATH` misses, reports the recommended minimum Lin version (`>=0.21.0`, verified `0.21.0`), degrades gracefully with structured diagnostics when `lin` is absent, and exits with status `1` when `lin` is missing, outdated (`< 0.21.0`), or temp storage is unavailable.
+`create-lin doctor` probes `lin --version` safely via `std.process.Command` argv arrays (zero shell interpolation), checks `LIN_HOME`, falls back to `~/.lin/bin/lin` (`%USERPROFILE%\.lin\bin\lin.exe` on Windows) when `LIN_HOME` is unset and `PATH` misses, reports the recommended minimum Lin version, degrades gracefully with structured diagnostics when `lin` is absent, and exits with status `1` when `lin` is missing, outdated, or temp storage is unavailable.
 
 ### Presets
 
