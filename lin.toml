@@ -1,7 +1,7 @@
 [package]
 name = "create-lin"
-version = "0.3.6"
-lin = ">=0.22.0-rc.1"
+version = "0.3.7"
+lin = ">=0.22.0"
 entry = "src"
 description = "Zero-dependency offline CLI project scaffolder for api/crud/fullstack/desktop/tui/mcp Lin applications with environment doctor."
 description_zh = "面向 api/crud/fullstack/desktop/tui/mcp 应用的零依赖离线 Lin 项目脚手架 CLI，内置 doctor 环境探测。"
