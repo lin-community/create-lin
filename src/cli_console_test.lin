@@ -1,0 +1,134 @@
+//! Headless CLI tests for `create-lin` via `console.Memory` verifying `NO_COLOR`/plain output,
+//! stderr error separation, `std.json.Encoder` package.json validity, and `--race` concurrency.
+
+@file:When(BuildTarget.IS_TEST)
+
+import console
+import std.fs
+import std.json
+import std.path
+import std.strings
+import std.testing
+
+fun ContainsAnsiEscape(s: String) -> Bool {
+	s.Contains("\x1B[")
+}
+
+@Test
+fun HeadlessCliHelpVersionAndPresetsRespectNoColor(t: ^testing.Test) {
+	var conHelp = console.Memory("")
+	t.Equal(RunCliWithConsole(["create-lin", "--help"], var conHelp), 0)
+	let helpOut = t.AssertOk(conHelp.Stdout())
+	let helpErr = t.AssertOk(conHelp.Stderr())
+	t.Assert(helpOut.Contains("create-lin " + VERSION))
+	t.Assert(helpOut.Contains("Usage:"))
+	t.Equal(helpErr, "")
+	t.Assert(!ContainsAnsiEscape(helpOut))
+
+	var conVer = console.Memory("")
+	t.Equal(RunCliWithConsole(["create-lin", "--version"], var conVer), 0)
+	t.Equal(t.AssertOk(conVer.Stdout()), "create-lin " + VERSION + "\n")
+	t.Equal(t.AssertOk(conVer.Stderr()), "")
+
+	var conPresets = console.Memory("")
+	t.Equal(RunCliWithConsole(["create-lin", "presets"], var conPresets), 0)
+	let presetsOut = t.AssertOk(conPresets.Stdout())
+	t.Assert(presetsOut.Contains("Available Presets"))
+	t.Assert(presetsOut.Contains("fullstack"))
+	t.Assert(presetsOut.Contains("Database backends"))
+	t.Assert(!ContainsAnsiEscape(presetsOut))
+
+	var conColor = console.Memory("").WithColor(true)
+	t.Equal(RunCliWithConsole(["create-lin", "presets"], var conColor), 0)
+	let colorOut = t.AssertOk(conColor.Stdout())
+	t.Assert(ContainsAnsiEscape(colorOut))
+}
+
+@Test
+fun HeadlessCliNewWritesProjectAndSeparatesStderrOnErrors(t: ^testing.Test) {
+	let target = path.Path.New(t.TempDir()).Join("demo_console_app").AsString()
+	var conOk = console.Memory("")
+	let rc = RunCliWithConsole(
+		[
+			"create-lin", "new", "demo-app", "--preset", "fullstack", "--db", "postgres", "--dir",
+			target,
+		],
+		var conOk,
+	)
+	t.Equal(rc, 0)
+	let out = t.AssertOk(conOk.Stdout())
+	let err = t.AssertOk(conOk.Stderr())
+	t.Assert(out.Contains("Created demo-app (fullstack, db=postgres)"))
+	t.Assert(out.Contains("  + lin.toml"))
+	t.Assert(out.Contains("  + frontend/package.json"))
+	t.Equal(err, "")
+	t.Assert(!ContainsAnsiEscape(out))
+
+	// Verify generated frontend/package.json built via std.json.Encoder parses cleanly.
+	let pkgPath = path.Path.New(target).Join("frontend").Join("package.json").AsString()
+	let pkgText = t.AssertOk(fs.ReadText(pkgPath))
+	let parsed = t.AssertOk(json.Parse(pkgText))
+	t.Equal(t.AssertSome(parsed.GetStr("name")), "demo-app-web")
+	t.Equal(t.AssertSome(parsed.GetBool("private")), true)
+	t.Equal(t.AssertSome(parsed.GetStr("type")), "module")
+	let scripts = t.AssertSome(parsed.Get("scripts"))
+	t.Equal(t.AssertSome(scripts.GetStr("dev")), "vite")
+	t.Equal(t.AssertSome(scripts.GetStr("typecheck")), "vue-tsc --noEmit")
+
+	// Non-empty target without --force must fail cleanly to stderr.
+	var conDup = console.Memory("")
+	t.Equal(RunCliWithConsole(["create-lin", "new", "demo-app", "--dir", target], var conDup), 1)
+	t.Equal(t.AssertOk(conDup.Stdout()), "")
+	let dupErr = t.AssertOk(conDup.Stderr())
+	t.Assert(dupErr.Contains("DirNotEmpty"))
+	t.Assert(!ContainsAnsiEscape(dupErr))
+
+	// Unknown command writes error to stderr and usage to stdout.
+	var conUnknown = console.Memory("")
+	t.Equal(RunCliWithConsole(["create-lin", "bogus"], var conUnknown), 1)
+	t.Assert(t.AssertOk(conUnknown.Stderr()).Contains("unknown command 'bogus'"))
+	t.Assert(t.AssertOk(conUnknown.Stdout()).Contains("Usage:"))
+}
+
+@Test
+fun HeadlessCliConcurrentMemoryInstancesAreRaceFree(t: ^testing.Test) {
+	let handles: List[Task[Bool]] = []
+	var w: I64 = 0
+	for w < 4 {
+		let wid = w
+		let h = spawn {
+			var ok = true
+			var i: I64 = 0
+			for i < 20 {
+				var con = console.Memory("")
+				let code = if (wid + i) % 2 == 0 {
+					RunCliWithConsole(["create-lin", "presets"], var con)
+				} else {
+					RunCliWithConsole(["create-lin", "--version"], var con)
+				}
+				if code != 0 {
+					ok = false
+				}
+				match con.Stdout() {
+					.Ok(s) => {
+						if s.Len() == 0 || ContainsAnsiEscape(s) {
+							ok = false
+						}
+					}
+					.Err(_) => {
+						ok = false
+					}
+				}
+				i += 1
+			}
+			ok
+		}
+		handles.Push(h)
+		w += 1
+	}
+	var i: I64 = 0
+	for i < handles.Len() {
+		t.Assert(handles[i].Join())
+		i += 1
+	}
+}

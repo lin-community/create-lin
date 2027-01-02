@@ -1,10 +1,10 @@
 [package]
 name = "create-lin"
-version = "0.3.7"
+version = "0.3.8"
 lin = ">=0.22.0"
 entry = "src"
-description = "Zero-dependency offline CLI project scaffolder for api/crud/fullstack/desktop/tui/mcp Lin applications with environment doctor."
-description_zh = "面向 api/crud/fullstack/desktop/tui/mcp 应用的零依赖离线 Lin 项目脚手架 CLI，内置 doctor 环境探测。"
+description = "Pure-Lin offline CLI project scaffolder for api/crud/fullstack/desktop/tui/mcp Lin applications with console/stdio NO_COLOR adaptation and environment doctor."
+description_zh = "纯 Lin 离线项目脚手架 CLI，支持 api/crud/fullstack/desktop/tui/mcp 预设、基于 stdio/console 的 NO_COLOR 自适应输出与 doctor 环境探测。"
 license = "Apache-2.0"
 
 [[bin]]
@@ -12,3 +12,5 @@ name = "create-lin"
 entry = "src"
 
 [dependencies]
+"lin-community/stdio" = ">=0.1.0"
+"lin-community/console" = ">=0.1.0"

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Zero-dependency, pure-Lin offline CLI project scaffolder for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, `grove.webview` + `grove-webview`, [`tui`](https://github.com/lin-community/tui), and [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) projects.
+Pure-Lin offline CLI project scaffolder powered by [`stdio`](https://github.com/lin-community/stdio) and [`console`](https://github.com/lin-community/console) (automatic `NO_COLOR`/non-TTY adaptation and headless `console.Memory` tests) for [`web-kit`](https://github.com/lin-community/web-kit), [`grove`](https://github.com/lin-community/grove), [`db`](https://github.com/lin-community/db), [`orm`](https://github.com/lin-community/orm), fullstack Vue 3 + TypeScript + Vite, `grove.webview` + `grove-webview`, [`tui`](https://github.com/lin-community/tui), and [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) projects.
 
 ## Installation & Build
 
@@ -19,7 +19,7 @@ lin build .
 lin run . -- presets
 ```
 
-> Release `0.3.5` aligns the package to `lin = ">=0.22.0"`, updates CRUD templates to `mysql`/`postgres.OpenDatabase`, and caches `lastParent` in `WriteProject`. Release `0.3.4` switched generated CI templates and `RECOMMENDED_LIN_VERSION` to `Lin 0.21.1`, bumped `grove` template floor to `>=0.6.1`, formatted all 6 rendered presets cleanly for `lin fmt --check`, and restored `import create_lin` in `examples/basic.lin`. Release `0.3.3` aligns scaffold template default dependency floors to `grove >=0.6.0`, `grove-webview >=0.4.1`, `web-kit >=0.2.2`, `db >=0.1.3`, and `orm >=0.1.3`. Release `0.3.2` keeps `--preset desktop` unchanged while migrating the generated desktop template from `grove.desktop` / `DesktopApp` to `grove.webview` / `WebViewApp` (`grove >=0.4.3`, `grove-webview >=0.3.0`). Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation.
+> Release `0.3.8` adopts `lin-community/stdio >=0.1.0` and `lin-community/console >=0.1.0` in the CLI (`RunCliWithConsole`, automatic `NO_COLOR`/non-TTY adaptation, and headless `console.Memory` E2E/race tests), migrates generated `frontend/package.json` to `std.json.Encoder`, syncs `VERSION = "0.3.8"`, and adds `--opt speed` CI coverage. Release `0.3.5` aligns the package to `lin = ">=0.22.0"`, updates CRUD templates to `mysql`/`postgres.OpenDatabase`, and caches `lastParent` in `WriteProject`. Release `0.3.4` switched generated CI templates and `RECOMMENDED_LIN_VERSION` to `Lin 0.21.1`, bumped `grove` template floor to `>=0.6.1`, formatted all 6 rendered presets cleanly for `lin fmt --check`, and restored `import create_lin` in `examples/basic.lin`. Release `0.3.3` aligns scaffold template default dependency floors to `grove >=0.6.0`, `grove-webview >=0.4.1`, `web-kit >=0.2.2`, `db >=0.1.3`, and `orm >=0.1.3`. Release `0.3.2` keeps `--preset desktop` unchanged while migrating the generated desktop template from `grove.desktop` / `DesktopApp` to `grove.webview` / `WebViewApp` (`grove >=0.4.3`, `grove-webview >=0.3.0`). Release `0.3.1` adds `~/.lin/bin/lin` fallback and non-zero exit codes for `doctor` when `lin` is missing or outdated, prints a `--dir <path>` hint when `new <name>` contains `/` or `\`, and bumps template constraints to `grove >=0.4.2`, `web-kit >=0.2.0`, and `grove-webview >=0.2.0`. Release `0.3.0` added `[[bin]]` (`name = "create-lin"`, `entry = "src"`) for `lin install` global installation.
 
 ## CLI Usage
 
@@ -75,14 +75,14 @@ pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError
 
 ## Performance Baselines
 
-Measured with `lin bench . --samples 5 --time 200ms` on `Lin 0.20.2` (`aarch64-macos`):
+Measured with `lin bench --opt speed --time 100ms --samples 3 .` on `Lin 0.22.0` (`aarch64-macos`):
 
 | Benchmark | Median | Mean | B/op | allocs/op |
 |---|---:|---:|---:|---:|
-| `BenchRenderApiPreset` | `86.2 us` | `87.8 us` | `44.2 KB` | `80` |
-| `BenchRenderCrudPreset` | `139.8 us` | `153.3 us` | `54.5 KB` | `112` |
-| `BenchScaffoldToTempDir` | `1.5 ms` | `1.8 ms` | `46.0 KB` | `109` |
-| `BenchValidateProjectName1k` | `863.0 us` | `951.8 us` | `58.7 KB` | `752` |
+| `BenchRenderApiPreset` | `10.6 us` | `11.3 us` | `45.3 KB` | `78` |
+| `BenchRenderCrudPreset` | `13.9 us` | `14.0 us` | `55.8 KB` | `110` |
+| `BenchScaffoldToTempDir` | `341.1 us` | `350.1 us` | `47.4 KB` | `108` |
+| `BenchValidateProjectName1k` | `114.4 us` | `114.4 us` | `74.1 KB` | `873` |
 
 *Note*: `BenchValidateProjectName1k` rotates 5 valid and 3 invalid samples per 8 calls; invalid inputs allocate structured diagnostic messages inside `ScaffoldError`.
 

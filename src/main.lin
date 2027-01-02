@@ -1,40 +1,58 @@
-//! CLI entrypoint for `create-lin` (`create-lin new`, `create-lin presets`, `create-lin doctor`).
+//! CLI entrypoint for `create-lin` (`create-lin new`, `create-lin presets`, `create-lin doctor`),
+//! powered by `stdio` and `console` with automatic `NO_COLOR`/non-TTY adaptation.
 
+import console
+import std.io
 import std.os
 import std.strings
+import stdio
 
-fun PrintUsage() {
-	os.WriteStdout("create-lin " + VERSION + " - Offline Lin project scaffolder\n")
-	os.WriteStdout("\n")
-	os.WriteStdout("Usage:\n")
-	os.WriteStdout("  create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]\n")
-	os.WriteStdout("  create-lin presets\n")
-	os.WriteStdout("  create-lin doctor\n")
-	os.WriteStdout("  create-lin --version | --help\n")
+fun PrintUsageTo[R, W, E](var con: console.Console[R, W, E]) where R: io.Reader, W: io.Writer & io.Flush, E: io.Writer & io.Flush {
+	_ = con.Heading("create-lin " + VERSION + " - Offline Lin project scaffolder")
+	_ = con.Println("")
+	_ = con.Println("Usage:")
+	_ = con.Println("  create-lin new <name> [--preset api|crud|fullstack|desktop|tui|mcp] [--db memory|mysql|postgres] [--dir <path>] [--force]")
+	_ = con.Println("  create-lin presets")
+	_ = con.Println("  create-lin doctor")
+	_ = con.Println("  create-lin --version | --help")
 }
 
-fun PrintPresets() {
-	let lines = [
-		"╭─ Available Presets ──────────────────────────────────────────────────────────╮\n",
-		"│ api        web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)  │\n",
-		"│ crud       api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres) │\n",
-		"│ fullstack  crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)         │\n",
-		"│ desktop    api + grove.webview + grove-webview + window.__lin.invoke         │\n",
-		"│ tui        tui Elm Model/Msg/Update/View + Lin Cyan + NO_COLOR + MockTerm    │\n",
-		"│ mcp        mcp stdio server + json-schema tool guard + headless tests        │\n",
-		"╰──────────────────────────────────────────────────────────────────────────────╯\n",
-		"Database backends (--db): memory (default), mysql, postgres\n",
+fun PrintPresetsTo[R, W, E](var con: console.Console[R, W, E]) where R: io.Reader, W: io.Writer & io.Flush, E: io.Writer & io.Flush {
+	_ = con.Heading("Available Presets")
+	let headers: List[String] = ["Preset", "Stack & Highlights"]
+	let rows: List[List[String]] = [
+		[
+			"api",
+			"web-kit + grove REST API (/healthz, /openapi.json, /docs, tests)",
+		],
+		[
+			"crud",
+			"api + db + orm + WithTx + sql/ migrations (memory|mysql|postgres)",
+		],
+		[
+			"fullstack",
+			"crud + StaticSpa + Vue 3 / TS / Vite (Lin Cyan Editorial)",
+		],
+		[
+			"desktop",
+			"api + grove.webview + grove-webview + window.__lin.invoke",
+		],
+		[
+			"tui",
+			"tui Elm Model/Msg/Update/View + Lin Cyan + NO_COLOR + MockTerm",
+		],
+		[
+			"mcp",
+			"mcp stdio server + json-schema tool guard + headless tests",
+		],
 	]
-	var i: I64 = 0
-	for i < lines.Len() {
-		os.WriteStdout(lines[i])
-		i += 1
-	}
+	_ = con.Table(headers, rows)
+	_ = con.Info("Database backends (--db): memory (default), mysql, postgres")
 }
 
-fun RunDoctor() -> I64 {
+fun RunDoctorTo[R, W, E](var con: console.Console[R, W, E]) -> I64 where R: io.Reader, W: io.Writer & io.Flush, E: io.Writer & io.Flush {
 	let report = CollectDoctorReport()
-	os.WriteStdout(FormatDoctorReport(report))
+	_ = con.Print(FormatDoctorReport(report))
 	DoctorExitCode(report)
 }
 
@@ -119,62 +137,73 @@ fun ParseNewArgs(args: List[String]) -> ScaffoldOptions ! ScaffoldError {
 	})
 }
 
-fun RunNew(rest: List[String]) -> I64 {
+fun RunNewTo[R, W, E](
+	rest: List[String],
+	var con: console.Console[R, W, E],
+) -> I64 where R: io.Reader, W: io.Writer & io.Flush, E: io.Writer & io.Flush {
 	let opts = match ParseNewArgs(rest) {
 		.Ok(o) => o
 		.Err(e) => {
-			os.WriteStderr("error: " + e.ToString() + "\n")
+			_ = con.Fail(e.ToString())
 			return 1
 		}
 	}
 	let written = match WriteProject(opts) {
 		.Ok(list) => list
 		.Err(e) => {
-			os.WriteStderr("error: " + e.ToString() + "\n")
+			_ = con.Fail(e.ToString())
 			return 1
 		}
 	}
-	os.WriteStdout("Created " + opts.name + " (" + FormatPreset(opts.preset) + ", db=" +
-		FormatDbBackend(opts.db) + ") in " + opts.targetDir + "\n")
+	let summary = match stdio.Format("Created {} ({}, db={}) in {}", [
+		stdio.FmtArg.Str(opts.name),
+		stdio.FmtArg.Str(FormatPreset(opts.preset)),
+		stdio.FmtArg.Str(FormatDbBackend(opts.db)),
+		stdio.FmtArg.Str(opts.targetDir),
+	]) {
+		.Ok(s) => s
+		.Err(_) => "Created " + opts.name + " in " + opts.targetDir
+	}
+	_ = con.Success(summary)
 	var i: I64 = 0
 	for i < written.Len() {
-		os.WriteStdout("  + " + written[i] + "\n")
+		_ = con.Printlnf("  + {}", [stdio.FmtArg.Str(written[i])])
 		i += 1
 	}
-	os.WriteStdout("\nNext steps:\n")
-	os.WriteStdout("  cd " + opts.targetDir + "\n")
+	_ = con.Println("")
+	_ = con.Heading("Next steps:")
+	_ = con.Printlnf("  cd {}", [stdio.FmtArg.Str(opts.targetDir)])
 	if opts.preset != .Tui && opts.preset != .Mcp {
-		os.WriteStdout("  cp .env.example .env\n")
+		_ = con.Println("  cp .env.example .env")
 	}
-	os.WriteStdout("  lin fetch . && lin test --no-cache -v .\n")
+	_ = con.Println("  lin fetch . && lin test --no-cache -v .")
 	0
 }
 
-pub fun Main() {
-	let args = os.Args()
+/// Dispatches `create-lin` CLI arguments against any `console.Console` (TTY or headless `console.Memory`).
+pub fun RunCliWithConsole[R, W, E](
+	args: List[String],
+	var con: console.Console[R, W, E],
+) -> I64 where R: io.Reader, W: io.Writer & io.Flush, E: io.Writer & io.Flush {
 	if args.Len() <= 1 {
-		PrintUsage()
-		os.Exit(1)
+		PrintUsageTo(var con)
+		return 1
 	}
 	let cmd = args[1]
 	if cmd == "--help" || cmd == "-h" || cmd == "help" {
-		PrintUsage()
-		return
+		PrintUsageTo(var con)
+		return 0
 	}
 	if cmd == "--version" || cmd == "-V" || cmd == "version" {
-		os.WriteStdout("create-lin " + VERSION + "\n")
-		return
+		_ = con.Printlnf("create-lin {}", [stdio.FmtArg.Str(VERSION)])
+		return 0
 	}
 	if cmd == "presets" {
-		PrintPresets()
-		return
+		PrintPresetsTo(var con)
+		return 0
 	}
 	if cmd == "doctor" {
-		let code = RunDoctor()
-		if code != 0 {
-			os.Exit(code)
-		}
-		return
+		return RunDoctorTo(var con)
 	}
 	if cmd == "new" {
 		let rest = List[String].WithCapacity(args.Len() - 2)
@@ -183,13 +212,18 @@ pub fun Main() {
 			rest.Push(args[i])
 			i += 1
 		}
-		let code = RunNew(rest)
-		if code != 0 {
-			os.Exit(code)
-		}
-		return
+		return RunNewTo(rest, var con)
 	}
-	os.WriteStderr("error: unknown command '" + cmd + "'\n")
-	PrintUsage()
-	os.Exit(1)
+	_ = con.Fail("unknown command '" + cmd + "'")
+	PrintUsageTo(var con)
+	1
+}
+
+/// Process CLI entrypoint using `console.Default()` (automatic `NO_COLOR`/non-TTY adaptation).
+pub fun Main() {
+	var con = console.Default()
+	let code = RunCliWithConsole(os.Args(), var con)
+	if code != 0 {
+		os.Exit(code)
+	}
 }

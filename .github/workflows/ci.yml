@@ -50,6 +50,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          for f in src/*.lin; do
+            lines=$(wc -l < "$f")
+            if [ "$lines" -gt 600 ]; then
+              echo "::error::$f has $lines lines (> 600)"
+              exit 1
+            fi
+          done
           if grep -RInE 'std\.ffi|core\.ffi|@Extern|@Link|curl|stty' src --include='*.lin' --exclude='*_test.lin'; then
             echo "::error::pure package contains FFI/external dependencies"
             exit 1
@@ -59,14 +66,20 @@ jobs:
             exit 1
           fi
 
+      - name: Fetch dependencies
+        run: lin fetch .
+
       - name: Format check
         run: lin fmt --check .
 
       - name: Type check
-        run: lin check --deny-warnings .
+        run: lin check --deny-warnings --include-tests .
 
       - name: Run tests
         run: lin test --no-cache -v .
+
+      - name: Run tests (opt speed)
+        run: lin test --no-cache --opt speed -v .
 
       - name: Race tests
         if: runner.os == 'Linux'

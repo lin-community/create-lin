@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-零依赖、纯 Lin 的离线项目脚手架 CLI，一键生成 [`web-kit`](https://github.com/lin-community/web-kit)、[`grove`](https://github.com/lin-community/grove)、[`db`](https://github.com/lin-community/db)、[`orm`](https://github.com/lin-community/orm)、全栈 Vue 3 + TypeScript + Vite、`grove.webview` + `grove-webview` 桌面应用、[`tui`](https://github.com/lin-community/tui) 终端应用以及 [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) 服务骨架。
+纯 Lin 离线项目脚手架 CLI，基于 [`stdio`](https://github.com/lin-community/stdio) 与 [`console`](https://github.com/lin-community/console)（自动适配 `NO_COLOR`/非 TTY 输出并提供 `console.Memory` 无头单测），一键生成 [`web-kit`](https://github.com/lin-community/web-kit)、[`grove`](https://github.com/lin-community/grove)、[`db`](https://github.com/lin-community/db)、[`orm`](https://github.com/lin-community/orm)、全栈 Vue 3 + TypeScript + Vite、`grove.webview` + `grove-webview` 桌面应用、[`tui`](https://github.com/lin-community/tui) 终端应用以及 [`mcp`](https://github.com/lin-community/mcp) + [`json-schema`](https://github.com/lin-community/json-schema) 服务骨架。
 
 ## 构建与运行
 
@@ -19,7 +19,7 @@ lin build .
 lin run . -- presets
 ```
 
-> `0.3.5` 对齐 `lin = ">=0.22.0"`，将 CRUD 模板迁移至 `mysql`/`postgres.OpenDatabase`，并在 `WriteProject` 中缓存 `lastParent`。`0.3.4` 将生成 CI 模板与 `RECOMMENDED_LIN_VERSION` 升至 `Lin 0.21.1`，将 `grove` 模板下限升至 `>=0.6.1`，全量对齐 6 个预设的 `lin fmt --check` 排版规则，并在 `examples/basic.lin` 恢复 `import create_lin`。`0.3.3` 将脚手架模板默认依赖下限对齐至 `grove >=0.6.0`、`grove-webview >=0.4.1`、`web-kit >=0.2.2`、`db >=0.1.3` 与 `orm >=0.1.3`。`0.3.2` 保留 CLI 参数 `--preset desktop`，将生成的桌面模板从 `grove.desktop` / `DesktopApp` 迁至 `grove.webview` / `WebViewApp`（`grove >=0.4.3`、`grove-webview >=0.3.0`）。`0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持使用 `lin install` 全局安装。
+> `0.3.8` 在 CLI 中接入 `lin-community/stdio >=0.1.0` 与 `lin-community/console >=0.1.0`（提供 `RunCliWithConsole`、`NO_COLOR`/非 TTY 自动降级与 `console.Memory` 无头并发单测），将生成的 `frontend/package.json` 迁移至 `std.json.Encoder`，同步 `VERSION = "0.3.8"` 并补齐 `--opt speed` CI 门禁。`0.3.5` 对齐 `lin = ">=0.22.0"`，将 CRUD 模板迁移至 `mysql`/`postgres.OpenDatabase`，并在 `WriteProject` 中缓存 `lastParent`。`0.3.4` 将生成 CI 模板与 `RECOMMENDED_LIN_VERSION` 升至 `Lin 0.21.1`，将 `grove` 模板下限升至 `>=0.6.1`，全量对齐 6 个预设的 `lin fmt --check` 排版规则，并在 `examples/basic.lin` 恢复 `import create_lin`。`0.3.3` 将脚手架模板默认依赖下限对齐至 `grove >=0.6.0`、`grove-webview >=0.4.1`、`web-kit >=0.2.2`、`db >=0.1.3` 与 `orm >=0.1.3`。`0.3.2` 保留 CLI 参数 `--preset desktop`，将生成的桌面模板从 `grove.desktop` / `DesktopApp` 迁至 `grove.webview` / `WebViewApp`（`grove >=0.4.3`、`grove-webview >=0.3.0`）。`0.3.1` 新增 `doctor` 的 `~/.lin/bin/lin` 兜底探测与缺失/过期非零退出码、`new <name>` 含路径分隔符时的 `--dir <path>` 提示，并将模板依赖下限升级至 `grove >=0.4.2`、`web-kit >=0.2.0` 与 `grove-webview >=0.2.0`。`0.3.0` 起已配置 `[[bin]]`（`name = "create-lin"`，`entry = "src"`），支持使用 `lin install` 全局安装。
 
 ## CLI 命令
 
@@ -75,14 +75,14 @@ pub fun WriteProject(opts: ScaffoldOptions) -> List[String] ! ScaffoldError
 
 ## 性能基准
 
-在 `Lin 0.20.2`（`aarch64-macos`）下使用 `lin bench . --samples 5 --time 200ms` 实测：
+在 `Lin 0.22.0`（`aarch64-macos`）下使用 `lin bench --opt speed --time 100ms --samples 3 .` 实测：
 
 | Benchmark | Median | Mean | B/op | allocs/op |
 |---|---:|---:|---:|---:|
-| `BenchRenderApiPreset` | `86.2 us` | `87.8 us` | `44.2 KB` | `80` |
-| `BenchRenderCrudPreset` | `139.8 us` | `153.3 us` | `54.5 KB` | `112` |
-| `BenchScaffoldToTempDir` | `1.5 ms` | `1.8 ms` | `46.0 KB` | `109` |
-| `BenchValidateProjectName1k` | `863.0 us` | `951.8 us` | `58.7 KB` | `752` |
+| `BenchRenderApiPreset` | `10.6 us` | `11.3 us` | `45.3 KB` | `78` |
+| `BenchRenderCrudPreset` | `13.9 us` | `14.0 us` | `55.8 KB` | `110` |
+| `BenchScaffoldToTempDir` | `341.1 us` | `350.1 us` | `47.4 KB` | `108` |
+| `BenchValidateProjectName1k` | `114.4 us` | `114.4 us` | `74.1 KB` | `873` |
 
 *说明*：`BenchValidateProjectName1k` 每 8 次轮转 5 个合法样本与 3 个非法样本；非法输入会分配结构化的 `ScaffoldError` 诊断消息。
 

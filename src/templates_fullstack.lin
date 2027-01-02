@@ -1,5 +1,7 @@
 //! Offline `.rodata` templates for the `fullstack` and `desktop` presets.
 
+import std.json
+
 const TPL_THEME_CSS: String = """
 	:root {
 	  --lin-primary: #0EA5E9;
@@ -234,13 +236,31 @@ const TPL_DESKTOP_TEST_LIN: String = """
 	"""
 
 fun RenderFrontendPackageJson(name: String) -> String {
-	"{\n" + #"  "name": ""# + name + "-web\",\n" + #"  "private": true,\#n"# +
-		#"  "version": "0.1.0",\#n"# + #"  "type": "module",\#n"# + #"  "scripts": {\#n"# +
-		#"    "dev": "vite",\#n"# + #"    "build": "vite build",\#n"# +
-		#"    "typecheck": "vue-tsc --noEmit"\#n"# + "  },\n" + #"  "dependencies": {\#n"# +
-		#"    "vue": "^3.5.0"\#n"# + "  },\n" + #"  "devDependencies": {\#n"# +
-		#"    "@vitejs/plugin-vue": "^5.2.0",\#n"# + #"    "typescript": "^5.7.0",\#n"# +
-		#"    "vite": "^6.0.0",\#n"# + #"    "vue-tsc": "^2.2.0"\#n"# + "  }\n" + "}\n"
+	var enc = json.Encoder.WithCapacity(384)
+	_ = enc.BeginStruct("package", 7)
+	_ = enc.WriteFieldString(0, "name", name + "-web")
+	_ = enc.WriteFieldBool(1, "private", true)
+	_ = enc.WriteFieldString(2, "version", "0.1.0")
+	_ = enc.WriteFieldString(3, "type", "module")
+	_ = enc.WriteFieldKey(4, "scripts")
+	_ = enc.BeginStruct("scripts", 3)
+	_ = enc.WriteFieldString(0, "dev", "vite")
+	_ = enc.WriteFieldString(1, "build", "vite build")
+	_ = enc.WriteFieldString(2, "typecheck", "vue-tsc --noEmit")
+	_ = enc.EndStruct()
+	_ = enc.WriteFieldKey(5, "dependencies")
+	_ = enc.BeginStruct("dependencies", 1)
+	_ = enc.WriteFieldString(0, "vue", "^3.5.0")
+	_ = enc.EndStruct()
+	_ = enc.WriteFieldKey(6, "devDependencies")
+	_ = enc.BeginStruct("devDependencies", 4)
+	_ = enc.WriteFieldString(0, "@vitejs/plugin-vue", "^5.2.0")
+	_ = enc.WriteFieldString(1, "typescript", "^5.7.0")
+	_ = enc.WriteFieldString(2, "vite", "^6.0.0")
+	_ = enc.WriteFieldString(3, "vue-tsc", "^2.2.0")
+	_ = enc.EndStruct()
+	_ = enc.EndStruct()
+	enc.Finish() + "\n"
 }
 
 fun RenderIndexHtml(title: String) -> String {
